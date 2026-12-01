@@ -4,6 +4,7 @@ import arrowLeftRightIcon from '../../../assets/arrow-left-right.svg';
 import chevronDownIcon from '../../../assets/chevron-down.svg';
 import chevronUpIcon from '../../../assets/chevron-up.svg';
 import searchIcon from '../../../assets/search.svg';
+import { tinhGioiHanKhach, MAX_TONG_KHACH } from '../../../utils/passengerRules';
 
 const AIRPORTS = [
   { code: 'SGN', city: 'TP. Hồ Chí Minh', name: 'Tân Sơn Nhất' },
@@ -76,6 +77,9 @@ export default function FlightSearchForm({ onSearch }) {
   };
 
   const passengerSummary = `${soNguoiLon} người lớn • ${soTreEm} trẻ em • ${soEmBe} em bé`;
+
+  // Giới hạn số khách dùng chung với Backend: tổng tối đa 9, em bé không quá người lớn.
+  const gioiHanKhach = tinhGioiHanKhach({ soNguoiLon, soTreEm, soEmBe });
 
   return (
     <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-6 shadow-[0px_4px_16px_0px_rgba(15,23,42,0.03)] w-full">
@@ -250,7 +254,7 @@ export default function FlightSearchForm({ onSearch }) {
                 <div className="flex items-center gap-4 text-[14px]">
                   <button
                     type="button"
-                    disabled={soNguoiLon <= 1}
+                    disabled={!gioiHanKhach.giamNguoiLon}
                     onClick={() => setSoNguoiLon(soNguoiLon - 1)}
                     className="size-7 rounded-md bg-white border border-[#cbd5e1] text-[#0284c7] font-semibold flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -261,7 +265,7 @@ export default function FlightSearchForm({ onSearch }) {
                   </span>
                   <button
                     type="button"
-                    disabled={soNguoiLon >= 9}
+                    disabled={!gioiHanKhach.tangNguoiLon}
                     onClick={() => setSoNguoiLon(soNguoiLon + 1)}
                     className="size-7 rounded-md bg-white border border-[#cbd5e1] text-[#0284c7] font-semibold flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -279,7 +283,7 @@ export default function FlightSearchForm({ onSearch }) {
                 <div className="flex items-center gap-4 text-[14px]">
                   <button
                     type="button"
-                    disabled={soTreEm <= 0}
+                    disabled={!gioiHanKhach.giamTreEm}
                     onClick={() => setSoTreEm(soTreEm - 1)}
                     className="size-7 rounded-md bg-white border border-[#cbd5e1] text-[#0284c7] font-semibold flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -290,7 +294,7 @@ export default function FlightSearchForm({ onSearch }) {
                   </span>
                   <button
                     type="button"
-                    disabled={soTreEm >= 9}
+                    disabled={!gioiHanKhach.tangTreEm}
                     onClick={() => setSoTreEm(soTreEm + 1)}
                     className="size-7 rounded-md bg-white border border-[#cbd5e1] text-[#0284c7] font-semibold flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -308,7 +312,7 @@ export default function FlightSearchForm({ onSearch }) {
                 <div className="flex items-center gap-4 text-[14px]">
                   <button
                     type="button"
-                    disabled={soEmBe <= 0}
+                    disabled={!gioiHanKhach.giamEmBe}
                     onClick={() => setSoEmBe(soEmBe - 1)}
                     className="size-7 rounded-md bg-white border border-[#cbd5e1] text-[#0284c7] font-semibold flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -319,7 +323,7 @@ export default function FlightSearchForm({ onSearch }) {
                   </span>
                   <button
                     type="button"
-                    disabled={soEmBe >= soNguoiLon}
+                    disabled={!gioiHanKhach.tangEmBe}
                     onClick={() => setSoEmBe(soEmBe + 1)}
                     className="size-7 rounded-md bg-white border border-[#cbd5e1] text-[#0284c7] font-semibold flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -328,6 +332,11 @@ export default function FlightSearchForm({ onSearch }) {
                 </div>
               </div>
 
+              {!gioiHanKhach.conCho && (
+                <p className="text-[11px] text-[#64748b] text-center">
+                  Tối đa {MAX_TONG_KHACH} hành khách mỗi lần đặt.
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => setPassengerDropdownOpen(false)}

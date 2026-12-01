@@ -3,39 +3,53 @@
 ## Task hiện tại
 
 - Sửa 4 lỗi đã thống nhất; FE phụ trách phần giao diện. Mục đang làm:
-  2. Hủy vé không có bước xác nhận.
+  4. Giới hạn số khách không thống nhất giữa FE và BE.
 - Nhánh: `feature/hoan-thien-dat-ve-thanh-toan-tin-tuc`
 - Cập nhật lần cuối: 2026-12-01, agent Codex
 
+## Đã commit
+
+- Mục 2 – thêm bước xác nhận khi hủy đơn đặt chỗ ở màn hình thanh toán: đã commit
+  `d571d5e` (`feat(payment): them buoc xac nhan truoc khi huy dat cho`).
+
 ## Đã xong (chưa commit)
 
-- Mục 2 – thêm bước xác nhận khi hủy đơn đặt chỗ ở màn hình thanh toán:
-  - Thêm `src/features/payment/components/CancelBookingDialog.jsx`: hộp thoại
-    `alertdialog` xác nhận trước khi hủy, liệt kê các mã đặt chỗ sẽ hủy, nút
-    "Giữ lại đơn" / "Xác nhận hủy", hỗ trợ Escape, hiển thị lỗi để thử lại.
-  - `PaymentPage.jsx`: nút "Hủy vé" không còn gọi hủy ngay. Giờ mở hộp thoại
-    (`cancelCandidates`), chỉ khi người dùng xác nhận mới gọi
-    `paymentService.cancelBooking` cho từng đơn. Giữ nguyên xử lý 404/405 (BE
-    chưa hỗ trợ) và thông báo thành công theo số lượng đơn.
+- Mục 4 – thống nhất giới hạn số khách giữa FE và BE:
+  - Nguồn chuẩn là BE (`DatChoService.create` + `BookingRequest`): người lớn tối
+    thiểu 1, em bé không vượt quá người lớn, tổng (người lớn + trẻ em + em bé)
+    tối đa 9 trong một lần đặt.
+  - Trước đây FE để mỗi loại tối đa 9 độc lập nên tổng có thể vượt 9 rồi bị BE
+    từ chối; sidebar trang kết quả còn không tính em bé vào tổng.
+  - Thêm `src/utils/passengerRules.js`: hằng số `MIN_NGUOI_LON`, `MAX_TONG_KHACH`
+    và hàm `tinhGioiHanKhach`/`tongSoKhach` để các bộ chọn khách dùng chung quy
+    tắc. Kèm `src/utils/passengerRules.test.js` (node:test).
+  - `FlightSearchForm.jsx` (trang chủ) và `FlightSearchSidebar.jsx` (trang kết
+    quả): nút tăng/giảm dùng `tinhGioiHanKhach`; chặn tổng > 9 và em bé > người
+    lớn; hiển thị dòng "Tối đa 9 khách mỗi lần đặt" khi chạm trần.
+  - `FlightSearchPage.jsx`: truyền thêm `soEmBe` vào `defaultParams` của sidebar
+    để tính tổng đúng.
 
 ## Đang dở
 
-- Chưa commit mục 2.
-- Mục 3 (ảnh tin tức > 1 MB) và mục 4 (giới hạn số khách) chưa làm.
+- Chưa commit mục 4.
 
 ## Việc tiếp theo (theo thứ tự)
 
-1. Người dùng review mục 2, rồi commit.
-2. Mục 3 – ảnh tin tức > 1 MB.
-3. Mục 4 – thống nhất giới hạn số khách.
+1. Người dùng review mục 4, rồi commit.
+2. Cả 4 mục đã làm xong; trước khi mở PR nhớ `git rm` file tiến độ của nhánh.
 
 ## Quyết định đã chốt và lưu ý
 
 - Hộp thoại xác nhận theo mẫu `alertdialog` dùng chung (giống
   `EmployeeDeleteDialog`, `NewsDeleteDialog`).
 - Xác nhận thanh toán vẫn do BE làm; FE chỉ thêm bước xác nhận cho thao tác hủy.
+- Giới hạn số khách: BE là nguồn chuẩn (tổng tối đa 9, em bé không quá người lớn,
+  người lớn tối thiểu 1). FE dùng chung `src/utils/passengerRules.js`, không viết
+  cứng số 9 rải rác trong từng component nữa.
 
 ## Kết quả chạy thật
 
-- `vite build`: thành công, 141 modules, chỉ còn cảnh báo kích thước chunk có sẵn.
-- `node --test "src/**/*.test.js"`: 29/29 pass.
+- Mục 2: `vite build` thành công; `node --test "src/**/*.test.js"` 29/29 pass.
+- Mục 4 (2026-12-01): `node --test "src/**/*.test.js"` 34/34 pass (thêm 5 test cho
+  `passengerRules`); `npm run build` thành công, 142 modules, chỉ còn cảnh báo kích
+  thước chunk có sẵn.

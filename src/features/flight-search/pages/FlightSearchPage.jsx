@@ -366,7 +366,7 @@ export default function FlightSearchPage() {
       <div className="max-w-6xl mx-auto px-4 pt-6 flex gap-6">
         <div className="w-[260px] shrink-0 hidden lg:block">
           <FlightSearchSidebar
-            defaultParams={{ maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, loaiVe }}
+            defaultParams={{ maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, soEmBe, loaiVe }}
             selectedAirlines={selectedAirlines}
             onAirlineChange={handleAirlineChange}
             onSearch={handleSidebarSearch}
