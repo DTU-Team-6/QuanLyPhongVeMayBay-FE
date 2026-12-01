@@ -15,6 +15,22 @@ const customerService = {
     }
     return data;
   },
+
+  async detail(id) {
+    const response = await apiClient(`/khach-hang/${id}`, { method: 'GET' });
+    if (!response?.data || response.data.id !== id) {
+      throw new Error('Backend trả về thông tin khách hàng không hợp lệ.');
+    }
+    return response.data;
+  },
+
+  async create(payload) {
+    return apiClient('/khach-hang', { method: 'POST', body: JSON.stringify(payload) });
+  },
+
+  async update(id, payload) {
+    return apiClient(`/khach-hang/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+  },
 };
 
 export default customerService;

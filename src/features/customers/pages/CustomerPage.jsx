@@ -5,6 +5,7 @@ import plusIcon from '../../../assets/employees/plus.svg';
 import searchIcon from '../../../assets/employees/search.svg';
 import searchButtonIcon from '../../../assets/employees/searchButton.svg';
 import customerService from '../customerService';
+import { buildCustomerPayload } from '../customerForm';
 
 const PAGE_SIZE = 8;
 
@@ -16,20 +17,28 @@ function formatDate(date) {
 
 function CustomerFormModal({ mode, customer, onClose, onSave }) {
   const isEditing = mode === 'edit';
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (!form.reportValidity()) return;
-
-    onSave(Object.fromEntries(new FormData(form)));
+    if (saving || !form.reportValidity()) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave(Object.fromEntries(new FormData(form)));
+    } catch (requestError) {
+      setError(requestError);
+      setSaving(false);
+    }
   }
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#172137]/50 p-4"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (!saving && event.target === event.currentTarget) onClose();
       }}
     >
       <section
@@ -50,6 +59,7 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
           <button
             type="button"
             onClick={onClose}
+            disabled={saving}
             aria-label="Đóng"
             className="rounded-md p-1 text-[#8a9ab1] hover:bg-[#f1f5f9] hover:text-[#33435e]"
           >
@@ -77,9 +87,11 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                 Giới tính
                 <select
                   name="gioiTinh"
-                  defaultValue={customer?.gioiTinh || 'Nu'}
+                  required
+                  defaultValue={customer ? customer.gioiTinh || '' : 'Nu'}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] bg-white px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7]"
                 >
+                  <option value="" disabled>Chọn giới tính</option>
                   <option value="Nu">Nữ</option>
                   <option value="Nam">Nam</option>
                   <option value="Khac">Khác</option>
@@ -92,30 +104,30 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                   type="email"
                   name="email"
                   defaultValue={customer?.email || ''}
-                  maxLength={254}
+                  maxLength={100}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
                   placeholder="email@example.com"
                 />
               </label>
               <label className="block text-xs font-semibold text-[#33435e]">
-                Số điện thoại *
+                Số điện thoại
                 <input
-                  required
                   type="tel"
                   name="soDienThoai"
                   defaultValue={customer?.soDienThoai || ''}
                   maxLength={20}
+                  pattern="\+?[0-9 ]{8,20}"
+                  title="Số điện thoại gồm 8–20 chữ số, khoảng trắng và có thể bắt đầu bằng dấu +"
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
                   placeholder="Nhập số điện thoại"
                 />
               </label>
               <label className="block text-xs font-semibold text-[#33435e]">
-                CMND-Passport *
+                CMND-Passport
                 <input
-                  required
-                  name="giayTo"
-                  defaultValue={customer?.giayTo || ''}
-                  maxLength={30}
+                  name="cmndPassport"
+                  defaultValue={customer?.cmndPassport || ''}
+                  maxLength={20}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
                   placeholder="Nhập số giấy tờ"
                 />
@@ -131,6 +143,7 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
               </label>
             </div>
 
+            {error && <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700"><p>{error.message}</p>{error.details?.map((detail, index) => <p key={`${detail.field}-${index}`}>{detail.message}</p>)}</div>}
             <div className="flex gap-2 rounded-lg bg-[#e1f4ff] px-3.5 py-3 text-xs leading-relaxed text-[#1672a8]">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="mt-0.5 size-4 shrink-0">
                 <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.7" />
@@ -138,17 +151,18 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
               </svg>
               <p>Thông tin giấy tờ cần chính xác để xuất vé. Email được dùng để gửi xác nhận đặt chỗ và vé điện tử.</p>
             </div>
+            {!isEditing && <p className="text-xs text-[#667895]">Khách hàng tạo tại đây chưa có mật khẩu và chưa thể đăng nhập.</p>}
           </div>
 
           <footer className="flex justify-end gap-2 border-t border-[#e1e8f0] bg-[#f8fafc] px-5 py-3 sm:px-6">
-            <button type="button" onClick={onClose} className="h-9 rounded-lg border border-[#c9d7e7] bg-white px-4 text-xs font-semibold text-[#3e506c] hover:bg-[#f2f7fb]">
+            <button type="button" disabled={saving} onClick={onClose} className="h-9 rounded-lg border border-[#c9d7e7] bg-white px-4 text-xs font-semibold text-[#3e506c] hover:bg-[#f2f7fb] disabled:opacity-50">
               Hủy
             </button>
-            <button type="submit" className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#0284c7] px-4 text-xs font-semibold text-white hover:bg-[#0369a1]">
+            <button type="submit" disabled={saving} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#0284c7] px-4 text-xs font-semibold text-white hover:bg-[#0369a1] disabled:opacity-50">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4">
                 <path d="m5 12 4 4L19 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              Xác nhận
+              {saving ? 'Đang lưu...' : 'Xác nhận'}
             </button>
           </footer>
         </form>
@@ -170,6 +184,8 @@ export default function CustomerPage() {
   const [modalMode, setModalMode] = useState(null);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [notice, setNotice] = useState('');
+  const [actionError, setActionError] = useState(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
 
   const canManage = !authLoading && ['ADMIN', 'NHAN_VIEN'].includes(user?.vaiTro);
 
@@ -205,17 +221,46 @@ export default function CustomerPage() {
   }
 
   function openCreateModal() {
+    setNotice('');
+    setActionError(null);
     setSelectedCustomer(null);
     setModalMode('create');
   }
 
-  function openEditModal(customer) {
-    setSelectedCustomer(customer);
-    setModalMode('edit');
+  async function openEditModal(customer) {
+    setNotice('');
+    setActionError(null);
+    setLoadingDetail(true);
+    try {
+      const detail = await customerService.detail(customer.id);
+      if (detail.trangThai !== 1) throw new Error('Khách hàng đã ngừng hoạt động.');
+      if (typeof detail.hoTen !== 'string' || typeof detail.email !== 'string') {
+        throw new Error('Backend chưa trả đủ thông tin hồ sơ khách hàng để cập nhật.');
+      }
+      buildCustomerPayload({ hoTen: detail.hoTen, email: detail.email, gioiTinh: detail.gioiTinh }, detail);
+      setSelectedCustomer(detail);
+      setModalMode('edit');
+    } catch (requestError) {
+      setActionError(requestError);
+    } finally {
+      setLoadingDetail(false);
+    }
   }
 
-  function saveCustomer() {
-    setNotice('Chức năng thêm và sửa khách hàng đang được kết nối.');
+  async function saveCustomer(values) {
+    if (!canManage) throw new Error('Phiên đăng nhập không còn quyền quản lý khách hàng.');
+    const payload = buildCustomerPayload(values, modalMode === 'edit' ? selectedCustomer : null);
+    if (modalMode === 'edit') {
+      await customerService.update(selectedCustomer.id, payload);
+      setNotice('Đã cập nhật khách hàng.');
+    } else {
+      await customerService.create(payload);
+      setNotice('Đã thêm khách hàng.');
+      setPage(0);
+    }
+    setModalMode(null);
+    setSelectedCustomer(null);
+    setReloadVersion((current) => current + 1);
   }
 
   return (
@@ -231,7 +276,7 @@ export default function CustomerPage() {
           <p className="mt-1 text-sm text-[#667895]">Thông tin liên hệ và giấy tờ của khách hàng trong hệ thống.</p>
           {canManage && data && <div className="mt-3"><span className="rounded-full bg-[#e1f4ff] px-2.5 py-1 text-[11px] font-semibold text-[#0874af]">{total} khách hàng phù hợp</span></div>}
         </div>
-        <button type="button" disabled title="Chức năng đang được kết nối" onClick={openCreateModal} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0284c7] px-4 text-xs font-semibold text-white hover:bg-[#0369a1] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]">
+        <button type="button" disabled={!canManage || loadingDetail} onClick={openCreateModal} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0284c7] px-4 text-xs font-semibold text-white hover:bg-[#0369a1] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]">
           <img src={plusIcon} alt="" className="size-4" />
           Thêm khách hàng
         </button>
@@ -243,6 +288,8 @@ export default function CustomerPage() {
           {notice}
         </div>
       )}
+      {actionError && <div role="alert" className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{actionError.message}</div>}
+      {loadingDetail && <div role="status" className="mb-5 text-xs text-[#667895]">Đang tải hồ sơ khách hàng...</div>}
 
       <form onSubmit={search} className="mb-5 grid gap-3 rounded-xl border border-[#dce5ef] bg-white p-4 shadow-sm md:grid-cols-[176px_minmax(0,1fr)_auto_auto] md:items-end">
         <label className="block text-[11px] font-semibold text-[#33435e]">
@@ -289,7 +336,7 @@ export default function CustomerPage() {
                 <td className="whitespace-nowrap px-3 py-3">{customer.cmndPassport || '—'}</td>
                 <td className="whitespace-nowrap px-3 py-3">{customer.trangThai === 0 ? 'Ngừng hoạt động' : customer.trangThai === 1 ? 'Hoạt động' : 'Không rõ'}</td>
                 <td className="px-3 py-3">
-                  <button type="button" disabled title="Chức năng đang được kết nối" onClick={() => openEditModal(customer)} className="font-semibold text-[#0284c7] disabled:cursor-not-allowed disabled:opacity-50">
+                  <button type="button" disabled={loadingDetail || customer.trangThai !== 1} onClick={() => openEditModal(customer)} className="font-semibold text-[#0284c7] hover:underline disabled:cursor-not-allowed disabled:opacity-50">
                     Sửa
                   </button>
                 </td>
@@ -321,7 +368,7 @@ export default function CustomerPage() {
         </nav>
       </div>
 
-      {modalMode && (
+      {canManage && modalMode && (
         <CustomerFormModal
           mode={modalMode}
           customer={selectedCustomer}
