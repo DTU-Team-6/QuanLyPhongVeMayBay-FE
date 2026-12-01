@@ -6,6 +6,7 @@ import paymentService from '../services/paymentService';
 import { ApiError } from '../../../services/apiClient';
 import { formatCurrency } from '../../../utils/formatters';
 import { formatLocalDate } from '../utils/paymentFormatters';
+import CancelBookingDialog from '../components/CancelBookingDialog';
 
 /**
  * Màn hình 6.4.3 – Thanh toán vé (/tai-khoan/thanh-toan và /dat-ve/thanh-toan)
@@ -26,6 +27,8 @@ export default function PaymentPage() {
   const [actionError, setActionError] = useState(null);
   const [actionNotice, setActionNotice] = useState(null);
   const [processing, setProcessing] = useState(false);
+  // Khi khác null: đang mở hộp thoại xác nhận hủy cho danh sách đơn này.
+  const [cancelCandidates, setCancelCandidates] = useState(null);
 
   // Dữ liệu PayPal đã khởi tạo từ BE để hiển thị cả VND & USD trước khi chuyển hướng
   const [paypalPrepared, setPaypalPrepared] = useState(null);
@@ -117,22 +120,39 @@ export default function PaymentPage() {
       setActionError('Vui lòng chọn ít nhất một mã đặt chỗ để hủy.');
       return;
     }
+    // Mở hộp thoại xác nhận; chỉ thực sự hủy khi người dùng bấm xác nhận.
+    setActionError(null);
+    setActionNotice(null);
+    setCancelCandidates(selectedBookings);
+  };
+
+  const confirmCancel = async (bookings) => {
+    const list = Array.isArray(bookings) ? bookings : [];
+    if (list.length === 0) {
+      setCancelCandidates(null);
+      return;
+    }
     setProcessing(true);
     setActionError(null);
     setActionNotice(null);
     try {
-      for (const item of selectedBookings) {
+      for (const item of list) {
         await paymentService.cancelBooking(item.datChoId);
       }
-      setActionNotice('Đã hủy đặt chỗ thành công.');
+      setCancelCandidates(null);
+      setActionNotice(list.length > 1
+        ? `Đã hủy ${list.length} đơn đặt chỗ thành công.`
+        : 'Đã hủy đặt chỗ thành công.');
       await loadPendingBookings();
     } catch (err) {
       if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
+        setCancelCandidates(null);
         setActionError(
           'Backend chưa hỗ trợ API hủy vé trực tuyến cho khách hàng. Vui lòng liên hệ tổng đài 1900 6868 để được hỗ trợ.'
         );
       } else {
-        setActionError(err.message || 'Không thể hủy vé lúc này.');
+        // Ném lại để hộp thoại hiển thị lỗi và giữ nguyên lựa chọn cho người dùng thử lại.
+        throw err;
       }
     } finally {
       setProcessing(false);
@@ -845,6 +865,14 @@ export default function PaymentPage() {
           </div>
         </div>
       </div>
+
+      {cancelCandidates && (
+        <CancelBookingDialog
+          bookings={cancelCandidates}
+          onCancel={() => setCancelCandidates(null)}
+          onConfirm={confirmCancel}
+        />
+      )}
     </div>
   );
 }
