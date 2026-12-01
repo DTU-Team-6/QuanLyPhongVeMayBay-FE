@@ -31,6 +31,14 @@ const customerService = {
   async update(id, payload) {
     return apiClient(`/khach-hang/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
   },
+
+  async disable(id) {
+    const response = await apiClient(`/khach-hang/${id}`, { method: 'DELETE' });
+    if (response?.data?.id !== id || response.data.trangThai !== 0) {
+      throw new Error('Backend trả phản hồi không hợp lệ. Hãy tải lại danh sách để kiểm tra trạng thái.');
+    }
+    return response.data;
+  },
 };
 
 export default customerService;

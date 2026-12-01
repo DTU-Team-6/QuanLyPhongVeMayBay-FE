@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import AdminShell from '../../../components/layout/AdminShell';
 import plusIcon from '../../../assets/employees/plus.svg';
@@ -171,6 +171,37 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
   );
 }
 
+function CustomerDisableDialog({ customer, onClose, onConfirm }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function confirm() {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onConfirm(customer);
+    } catch (requestError) {
+      setError(requestError);
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#172137]/50 p-4">
+      <section role="dialog" aria-modal="true" aria-labelledby="disable-customer-title" className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+        <h2 id="disable-customer-title" className="text-lg font-bold text-[#172137]">Ngừng hoạt động khách hàng?</h2>
+        <p className="mt-3 text-sm text-[#475569]">Tài khoản {customer.hoTen} ({customer.email}) sẽ không thể đăng nhập. Lịch sử đặt chỗ vẫn được giữ lại.</p>
+        {error && <p role="alert" className="mt-3 text-sm text-red-700">{error.message}</p>}
+        <div className="mt-6 flex justify-end gap-2">
+          <button type="button" disabled={saving} onClick={onClose} className="rounded-lg border border-[#c9d7e7] px-4 py-2 text-sm font-semibold disabled:opacity-50">Hủy</button>
+          <button type="button" disabled={saving} onClick={confirm} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">{saving ? 'Đang xử lý...' : 'Xác nhận ngừng'}</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function CustomerPage() {
   const { user, loading: authLoading } = useAuth();
   const [data, setData] = useState(null);
@@ -186,8 +217,20 @@ export default function CustomerPage() {
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [disableTarget, setDisableTarget] = useState(null);
 
   const canManage = !authLoading && ['ADMIN', 'NHAN_VIEN'].includes(user?.vaiTro);
+  const sessionUserId = useRef(null);
+  sessionUserId.current = canManage ? user.id : null;
+
+  useEffect(() => {
+    setModalMode(null);
+    setSelectedCustomer(null);
+    setDisableTarget(null);
+    setActionError(null);
+    setNotice('');
+    setLoadingDetail(false);
+  }, [canManage, user?.id]);
 
   useEffect(() => {
     if (!canManage) return undefined;
@@ -228,12 +271,17 @@ export default function CustomerPage() {
   }
 
   async function openEditModal(customer) {
+    const requestUserId = sessionUserId.current;
     setNotice('');
     setActionError(null);
     setLoadingDetail(true);
     try {
       const detail = await customerService.detail(customer.id);
-      if (detail.trangThai !== 1) throw new Error('Khách hàng đã ngừng hoạt động.');
+      if (requestUserId !== sessionUserId.current) return;
+      if (detail.trangThai !== 1) {
+        setReloadVersion((current) => current + 1);
+        throw new Error('Khách hàng đã ngừng hoạt động hoặc có trạng thái không hợp lệ.');
+      }
       if (typeof detail.hoTen !== 'string' || typeof detail.email !== 'string') {
         throw new Error('Backend chưa trả đủ thông tin hồ sơ khách hàng để cập nhật.');
       }
@@ -241,25 +289,48 @@ export default function CustomerPage() {
       setSelectedCustomer(detail);
       setModalMode('edit');
     } catch (requestError) {
-      setActionError(requestError);
+      if (requestUserId === sessionUserId.current) {
+        setActionError(requestError);
+        if (requestError.code === 'CUSTOMER_NOT_FOUND' || requestError.code === 'CUSTOMER_ALREADY_INACTIVE') setReloadVersion((current) => current + 1);
+      }
     } finally {
-      setLoadingDetail(false);
+      if (requestUserId === sessionUserId.current) setLoadingDetail(false);
     }
   }
 
   async function saveCustomer(values) {
     if (!canManage) throw new Error('Phiên đăng nhập không còn quyền quản lý khách hàng.');
+    const requestUserId = sessionUserId.current;
     const payload = buildCustomerPayload(values, modalMode === 'edit' ? selectedCustomer : null);
     if (modalMode === 'edit') {
       await customerService.update(selectedCustomer.id, payload);
+      if (requestUserId !== sessionUserId.current) return;
       setNotice('Đã cập nhật khách hàng.');
     } else {
       await customerService.create(payload);
+      if (requestUserId !== sessionUserId.current) return;
       setNotice('Đã thêm khách hàng.');
       setPage(0);
     }
     setModalMode(null);
     setSelectedCustomer(null);
+    setReloadVersion((current) => current + 1);
+  }
+
+  async function disableCustomer(customer) {
+    if (!canManage) throw new Error('Phiên đăng nhập không còn quyền quản lý khách hàng.');
+    const requestUserId = sessionUserId.current;
+    try {
+      await customerService.disable(customer.id);
+    } catch (requestError) {
+      if (requestUserId === sessionUserId.current && (requestError.code === 'CUSTOMER_NOT_FOUND' || requestError.code === 'CUSTOMER_ALREADY_INACTIVE')) {
+        setReloadVersion((current) => current + 1);
+      }
+      throw requestError;
+    }
+    if (requestUserId !== sessionUserId.current) return;
+    setDisableTarget(null);
+    setNotice(`Đã ngừng hoạt động khách hàng ${customer.hoTen}.`);
     setReloadVersion((current) => current + 1);
   }
 
@@ -319,7 +390,7 @@ export default function CustomerPage() {
         <table className="w-full min-w-[980px] border-collapse text-left text-xs">
           <thead className="bg-[#f0f4f8] text-[10px] font-semibold text-[#637692]">
             <tr>
-              {['STT', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Email', 'SĐT', 'CMND-Passport', 'Trạng thái', 'Sửa'].map((title) => (
+              {['STT', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Email', 'SĐT', 'CMND-Passport', 'Trạng thái', 'Thao tác'].map((title) => (
                 <th key={title} scope="col" className="whitespace-nowrap px-3 py-3">{title}</th>
               ))}
             </tr>
@@ -338,6 +409,9 @@ export default function CustomerPage() {
                 <td className="px-3 py-3">
                   <button type="button" disabled={loadingDetail || customer.trangThai !== 1} onClick={() => openEditModal(customer)} className="font-semibold text-[#0284c7] hover:underline disabled:cursor-not-allowed disabled:opacity-50">
                     Sửa
+                  </button>
+                  <button type="button" disabled={loadingDetail || customer.trangThai !== 1} onClick={() => { setNotice(''); setActionError(null); setDisableTarget(customer); }} aria-label={`Ngừng hoạt động ${customer.hoTen}`} className="ml-3 whitespace-nowrap font-semibold text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50">
+                    Ngừng hoạt động
                   </button>
                 </td>
               </tr>
@@ -379,6 +453,7 @@ export default function CustomerPage() {
           onSave={saveCustomer}
         />
       )}
+      {canManage && disableTarget && <CustomerDisableDialog customer={disableTarget} onClose={() => setDisableTarget(null)} onConfirm={disableCustomer} />}
     </AdminShell>
   );
 }

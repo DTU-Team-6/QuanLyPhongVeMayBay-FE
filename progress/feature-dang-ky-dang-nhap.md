@@ -10,6 +10,7 @@
 
 - Danh sách khách hàng dùng API BE, tìm riêng email/họ tên và phân trang; bỏ dữ liệu mẫu, hiển thị trạng thái và lỗi. Kiểm tra trình duyệt với API giả lập: danh sách, phân trang, tìm, rỗng, lỗi và đặt lại; `npm run build`, `npm test` (30/30) thành công.
 - Thêm/sửa khách hàng qua API; trước khi sửa tải hồ sơ và giữ nguyên địa chỉ, quốc tịch, hạng và điểm. Kiểm tra API giả lập: thêm, sửa, lỗi email trùng, CSRF và giữ trường ẩn; build cùng 2 test payload thành công.
+- Ngừng hoạt động khách hàng qua API có hộp xác nhận; giữ lịch sử, hiển thị trạng thái và vô hiệu thao tác với khách đã ngừng. Kiểm tra API giả lập: hủy, xác nhận, CSRF, trạng thái và lỗi 409; `npm run build`, `npm test` (32/32) thành công.
 - Giao diện đăng ký/đăng nhập responsive, route, validation cơ bản; commit `67d0e84`.
 - Điều chỉnh bố cục desktop theo thiết kế mới: form đăng ký hai cột, card đăng nhập hẹp căn giữa; Header/Footer giữ nguyên kích thước dùng chung.
 - Tăng cỡ chữ desktop và chiều cao ô nhập sau khi kiểm tra trên màn hình thực tế.
@@ -57,7 +58,7 @@
 
 ## Việc tiếp theo (theo thứ tự)
 
-0. Nối ngừng hoạt động khách hàng vào API; kiểm thử trên dữ liệu giả lập, không ghi vào TiDB.
+0. Kiểm thử quản lý khách hàng với BE và dữ liệu thử phù hợp khi được phép; chưa ghi dữ liệu kiểm thử lên TiDB.
 1. Kiểm tra luồng FE/BE thật trên giao diện và kiểm tra đồng bộ nhiều tab.
 2. Kiểm tra thêm trường hợp upload avatar thất bại và thay ảnh cũ trên môi trường kiểm thử khi cần.
 3. Kiểm tra thêm các trường hợp OAuth bị từ chối, email trùng và phiên hết hạn với provider thật khi cần.
