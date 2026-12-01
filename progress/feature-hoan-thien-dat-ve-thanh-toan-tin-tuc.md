@@ -2,8 +2,7 @@
 
 ## Task hiện tại
 
-- Sửa 4 lỗi đã thống nhất; FE phụ trách phần giao diện. Mục đang làm:
-  4. Giới hạn số khách không thống nhất giữa FE và BE.
+- Sửa 4 lỗi đã thống nhất; FE phụ trách phần giao diện.
 - Nhánh: `feature/hoan-thien-dat-ve-thanh-toan-tin-tuc`
 - Cập nhật lần cuối: 2026-12-01, agent Codex
 
@@ -11,10 +10,8 @@
 
 - Mục 2 – thêm bước xác nhận khi hủy đơn đặt chỗ ở màn hình thanh toán: đã commit
   `d571d5e` (`feat(payment): them buoc xac nhan truoc khi huy dat cho`).
-
-## Đã xong (chưa commit)
-
-- Mục 4 – thống nhất giới hạn số khách giữa FE và BE:
+- Mục 4 – thống nhất giới hạn số khách giữa FE và BE: đã commit `5432b55`
+  (`fix(booking): thong nhat gioi han so khach voi Backend`).
   - Nguồn chuẩn là BE (`DatChoService.create` + `BookingRequest`): người lớn tối
     thiểu 1, em bé không vượt quá người lớn, tổng (người lớn + trẻ em + em bé)
     tối đa 9 trong một lần đặt.
@@ -31,12 +28,14 @@
 
 ## Đang dở
 
-- Chưa commit mục 4.
+- Không còn. Hai mục thuộc FE (mục 2 và mục 4) đã commit xong.
+- Mục 1 (thanh toán giả lập) và mục 3 (ảnh tin tức > 1 MB) là phần BE, xem repo
+  `QuanLyPhongVeMayBay-BE` cùng tên nhánh.
 
 ## Việc tiếp theo (theo thứ tự)
 
-1. Người dùng review mục 4, rồi commit.
-2. Cả 4 mục đã làm xong; trước khi mở PR nhớ `git rm` file tiến độ của nhánh.
+1. Đẩy nhánh FE lên origin và mở PR vào `develop`.
+2. Trước khi mở PR nhớ `git rm` file tiến độ của nhánh.
 
 ## Quyết định đã chốt và lưu ý
 
@@ -53,3 +52,5 @@
 - Mục 4 (2026-12-01): `node --test "src/**/*.test.js"` 34/34 pass (thêm 5 test cho
   `passengerRules`); `npm run build` thành công, 142 modules, chỉ còn cảnh báo kích
   thước chunk có sẵn.
+- Xác minh lại 2026-12-01 (sau khi mục 4 đã commit): `node --test` 34/34 pass;
+  `npm run build` thành công (142 modules).
