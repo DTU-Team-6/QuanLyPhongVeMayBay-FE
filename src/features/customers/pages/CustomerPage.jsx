@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import AdminShell from '../../../components/layout/AdminShell';
 import plusIcon from '../../../assets/employees/plus.svg';
 import searchIcon from '../../../assets/employees/search.svg';
 import searchButtonIcon from '../../../assets/employees/searchButton.svg';
-import DEMO_CUSTOMERS from '../customerDemoData.js';
+import customerService from '../customerService';
 
 const PAGE_SIZE = 8;
 
@@ -61,12 +61,6 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
 
         <form onSubmit={submit}>
           <div className="max-h-[min(70vh,520px)] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
-            {isEditing && (
-              <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${customer.daXacThuc ? 'bg-[#e9fbf3] text-[#07805e]' : 'bg-[#fff7e6] text-[#a56800]'}`}>
-                {customer.daXacThuc ? 'Khách hàng đã xác thực' : 'Chưa xác thực'}
-              </span>
-            )}
-
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-xs font-semibold text-[#33435e]">
                 Họ tên *
@@ -164,27 +158,38 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
 }
 
 export default function CustomerPage() {
-  const { user } = useAuth();
-  const [customers, setCustomers] = useState(DEMO_CUSTOMERS);
-  const [searchBy, setSearchBy] = useState('email');
+  const { user, loading: authLoading } = useAuth();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [reloadVersion, setReloadVersion] = useState(0);
+  const [searchBy, setSearchBy] = useState('EMAIL');
   const [keyword, setKeyword] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState({ field: 'email', term: '' });
+  const [appliedSearch, setAppliedSearch] = useState({ field: 'EMAIL', term: '' });
   const [page, setPage] = useState(0);
   const [modalMode, setModalMode] = useState(null);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [notice, setNotice] = useState('');
 
-  const filteredCustomers = useMemo(() => {
-    const term = appliedSearch.term.toLocaleLowerCase('vi').trim();
-    if (!term) return customers;
-    return customers.filter((customer) => customer[appliedSearch.field].toLocaleLowerCase('vi').includes(term));
-  }, [customers, appliedSearch]);
+  const canManage = !authLoading && ['ADMIN', 'NHAN_VIEN'].includes(user?.vaiTro);
 
-  const pageCount = Math.ceil(filteredCustomers.length / PAGE_SIZE);
-  const visibleCustomers = filteredCustomers.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-  const start = filteredCustomers.length ? page * PAGE_SIZE + 1 : 0;
-  const end = Math.min((page + 1) * PAGE_SIZE, filteredCustomers.length);
-  const newThisMonth = customers.filter((customer) => customer.moiTrongThang).length;
+  useEffect(() => {
+    if (!canManage) return undefined;
+    let active = true;
+    setLoading(true);
+    setError(null);
+    setData(null);
+    customerService.list({ keyword: appliedSearch.term, tieuChi: appliedSearch.field, page, size: PAGE_SIZE })
+      .then((result) => { if (active) setData(result); })
+      .catch((requestError) => { if (active) setError(requestError); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [canManage, user?.id, appliedSearch, page, reloadVersion]);
+
+  const visibleCustomers = canManage && !loading ? data?.content ?? [] : [];
+  const total = data?.totalElements ?? 0;
+  const start = visibleCustomers.length ? page * PAGE_SIZE + 1 : 0;
+  const end = visibleCustomers.length ? start + visibleCustomers.length - 1 : 0;
 
   function search(event) {
     event.preventDefault();
@@ -193,9 +198,9 @@ export default function CustomerPage() {
   }
 
   function resetSearch() {
-    setSearchBy('email');
+    setSearchBy('EMAIL');
     setKeyword('');
-    setAppliedSearch({ field: 'email', term: '' });
+    setAppliedSearch({ field: 'EMAIL', term: '' });
     setPage(0);
   }
 
@@ -209,27 +214,8 @@ export default function CustomerPage() {
     setModalMode('edit');
   }
 
-  function saveCustomer(values) {
-    if (modalMode === 'edit' && selectedCustomer) {
-      setCustomers((current) => current.map((customer) => (
-        customer.id === selectedCustomer.id
-          ? { ...customer, ...values }
-          : customer
-      )));
-      setNotice('Đã cập nhật dữ liệu demo trong phiên này; thông tin chưa được lưu lên Backend.');
-    } else {
-      const nextId = Math.max(...customers.map((customer) => Number(customer.id.slice(2)))) + 1;
-      setCustomers((current) => [{
-        id: `KH${String(nextId).padStart(4, '0')}`,
-        ...values,
-        daXacThuc: false,
-        moiTrongThang: true,
-      }, ...current]);
-      setPage(0);
-      setNotice('Đã thêm dữ liệu demo trong phiên này; thông tin chưa được lưu lên Backend.');
-    }
-    setModalMode(null);
-    setSelectedCustomer(null);
+  function saveCustomer() {
+    setNotice('Chức năng thêm và sửa khách hàng đang được kết nối.');
   }
 
   return (
@@ -243,20 +229,15 @@ export default function CustomerPage() {
         <div>
           <h1 className="text-[24px] font-bold tracking-tight text-[#172137]">Quản lý khách hàng</h1>
           <p className="mt-1 text-sm text-[#667895]">Thông tin liên hệ và giấy tờ của khách hàng trong hệ thống.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <span className="rounded-full bg-[#e1f4ff] px-2.5 py-1 text-[11px] font-semibold text-[#0874af]">{customers.length} khách hàng mẫu</span>
-            <span className="rounded-full bg-[#e9fbf3] px-2.5 py-1 text-[11px] font-semibold text-[#07805e]">{newThisMonth} khách hàng mới tháng này (demo)</span>
-          </div>
+          {canManage && data && <div className="mt-3"><span className="rounded-full bg-[#e1f4ff] px-2.5 py-1 text-[11px] font-semibold text-[#0874af]">{total} khách hàng phù hợp</span></div>}
         </div>
-        <button type="button" onClick={openCreateModal} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0284c7] px-4 text-xs font-semibold text-white hover:bg-[#0369a1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]">
+        <button type="button" disabled title="Chức năng đang được kết nối" onClick={openCreateModal} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0284c7] px-4 text-xs font-semibold text-white hover:bg-[#0369a1] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]">
           <img src={plusIcon} alt="" className="size-4" />
           Thêm khách hàng
         </button>
       </div>
 
-      <div role="status" className="mb-5 rounded-lg border border-[#bae6fd] bg-[#eff8ff] px-4 py-3 text-xs leading-relaxed text-[#075985]">
-        Bản demo: dữ liệu minh họa; thao tác thêm và sửa chỉ cập nhật trong phiên hiện tại, chưa kết nối Backend.
-      </div>
+      {!canManage && <div role="status" className="mb-5 rounded-lg border border-[#bae6fd] bg-[#eff8ff] px-4 py-3 text-xs text-[#075985]">{authLoading ? 'Đang kiểm tra phiên đăng nhập...' : 'Cần đăng nhập bằng tài khoản quản trị hoặc nhân viên để xem khách hàng.'}</div>}
       {notice && (
         <div role="status" className="mb-5 rounded-lg border border-[#bae6fd] bg-[#eff8ff] px-4 py-3 text-xs text-[#075985]">
           {notice}
@@ -266,23 +247,23 @@ export default function CustomerPage() {
       <form onSubmit={search} className="mb-5 grid gap-3 rounded-xl border border-[#dce5ef] bg-white p-4 shadow-sm md:grid-cols-[176px_minmax(0,1fr)_auto_auto] md:items-end">
         <label className="block text-[11px] font-semibold text-[#33435e]">
           Tìm theo
-          <select value={searchBy} onChange={(event) => setSearchBy(event.target.value)} className="mt-1.5 h-9 w-full rounded-lg border border-[#c9d7e7] bg-white px-3 text-xs font-normal text-[#23324a] outline-none focus:border-[#0284c7]">
-            <option value="email">Email</option>
-            <option value="hoTen">Họ tên</option>
+          <select disabled={!canManage} value={searchBy} onChange={(event) => setSearchBy(event.target.value)} className="mt-1.5 h-9 w-full rounded-lg border border-[#c9d7e7] bg-white px-3 text-xs font-normal text-[#23324a] outline-none focus:border-[#0284c7]">
+            <option value="EMAIL">Email</option>
+            <option value="HO_TEN">Họ tên</option>
           </select>
         </label>
         <label className="block text-[11px] font-semibold text-[#33435e]">
           Từ khóa
           <span className="relative block">
-            <input value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={100} className="mt-1.5 h-9 w-full rounded-lg border border-[#c9d7e7] px-3 pr-9 text-xs font-normal text-[#23324a] outline-none focus:border-[#0284c7]" placeholder={searchBy === 'email' ? 'Nhập email khách hàng' : 'Nhập họ tên khách hàng'} />
+            <input disabled={!canManage} value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={100} className="mt-1.5 h-9 w-full rounded-lg border border-[#c9d7e7] px-3 pr-9 text-xs font-normal text-[#23324a] outline-none focus:border-[#0284c7]" placeholder={searchBy === 'EMAIL' ? 'Nhập email khách hàng' : 'Nhập họ tên khách hàng'} />
             <img src={searchIcon} alt="" className="absolute right-3 top-4 size-4" />
           </span>
         </label>
-        <button type="submit" className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#0284c7] px-4 text-xs font-semibold text-white hover:bg-[#0369a1]">
+        <button type="submit" disabled={!canManage} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#0284c7] px-4 text-xs font-semibold text-white hover:bg-[#0369a1] disabled:opacity-50">
           <img src={searchButtonIcon} alt="" className="size-4" />
           Tìm
         </button>
-        <button type="button" onClick={resetSearch} className="h-9 rounded-lg border border-[#c9d7e7] px-4 text-xs font-semibold text-[#3e506c] hover:bg-[#f2f7fb]">
+        <button type="button" disabled={!canManage} onClick={resetSearch} className="h-9 rounded-lg border border-[#c9d7e7] px-4 text-xs font-semibold text-[#3e506c] hover:bg-[#f2f7fb] disabled:opacity-50">
           Đặt lại
         </button>
       </form>
@@ -291,7 +272,7 @@ export default function CustomerPage() {
         <table className="w-full min-w-[980px] border-collapse text-left text-xs">
           <thead className="bg-[#f0f4f8] text-[10px] font-semibold text-[#637692]">
             <tr>
-              {['STT', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Email', 'SĐT', 'CMND-Passport', 'Sửa'].map((title) => (
+              {['STT', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Email', 'SĐT', 'CMND-Passport', 'Trạng thái', 'Sửa'].map((title) => (
                 <th key={title} scope="col" className="whitespace-nowrap px-3 py-3">{title}</th>
               ))}
             </tr>
@@ -304,38 +285,37 @@ export default function CustomerPage() {
                 <td className="whitespace-nowrap px-3 py-3">{formatDate(customer.ngaySinh)}</td>
                 <td className="px-3 py-3">{customer.gioiTinh === 'Nu' ? 'Nữ' : customer.gioiTinh === 'Nam' ? 'Nam' : 'Khác'}</td>
                 <td className="whitespace-nowrap px-3 py-3">{customer.email}</td>
-                <td className="whitespace-nowrap px-3 py-3">{customer.soDienThoai}</td>
-                <td className="whitespace-nowrap px-3 py-3">{customer.giayTo}</td>
+                <td className="whitespace-nowrap px-3 py-3">{customer.soDienThoai || '—'}</td>
+                <td className="whitespace-nowrap px-3 py-3">{customer.cmndPassport || '—'}</td>
+                <td className="whitespace-nowrap px-3 py-3">{customer.trangThai === 0 ? 'Ngừng hoạt động' : customer.trangThai === 1 ? 'Hoạt động' : 'Không rõ'}</td>
                 <td className="px-3 py-3">
-                  <button type="button" onClick={() => openEditModal(customer)} className="font-semibold text-[#0284c7] hover:underline">
+                  <button type="button" disabled title="Chức năng đang được kết nối" onClick={() => openEditModal(customer)} className="font-semibold text-[#0284c7] disabled:cursor-not-allowed disabled:opacity-50">
                     Sửa
                   </button>
                 </td>
               </tr>
             ))}
-            {visibleCustomers.length === 0 && (
+            {canManage && !loading && !error && data && visibleCustomers.length === 0 && (
               <tr>
-                <td colSpan="8" className="px-4 py-12 text-center text-sm text-[#667895]">
+                <td colSpan="9" className="px-4 py-12 text-center text-sm text-[#667895]">
                   Không tìm thấy khách hàng phù hợp. Hãy thử từ khóa khác.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+        {(authLoading || (canManage && loading)) && <div role="status" className="p-12 text-center text-sm text-[#667895]">Đang tải danh sách khách hàng...</div>}
+        {canManage && !loading && error && <div role="alert" className="p-12 text-center text-sm"><p className="font-semibold">Không tải được danh sách khách hàng</p><p className="mt-2 text-[#667895]">{error.message}</p><button type="button" onClick={() => setReloadVersion((current) => current + 1)} className="mt-4 rounded-lg bg-[#0284c7] px-4 py-2 font-semibold text-white">Thử lại</button></div>}
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#667895]">
-        <span>Hiển thị {start}–{end} trong {filteredCustomers.length} bản ghi demo</span>
+        <span>{canManage && data && !loading && `Hiển thị ${start}–${end} trong ${total} bản ghi`}</span>
         <nav aria-label="Phân trang khách hàng" className="flex items-center gap-1.5">
-          <button type="button" disabled={page === 0} onClick={() => setPage((current) => current - 1)} className="rounded-lg border border-[#c9d7e7] px-3 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" disabled={!canManage || !data || loading || page === 0} onClick={() => setPage((current) => current - 1)} className="rounded-lg border border-[#c9d7e7] px-3 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-50">
             Trước
           </button>
-          {Array.from({ length: pageCount }, (_, index) => (
-            <button key={index} type="button" aria-current={page === index ? 'page' : undefined} onClick={() => setPage(index)} className={`min-w-8 rounded-lg border px-2.5 py-2 font-semibold ${page === index ? 'border-[#0284c7] bg-[#0284c7] text-white' : 'border-[#c9d7e7] text-[#3e506c] hover:bg-[#f2f7fb]'}`}>
-              {index + 1}
-            </button>
-          ))}
-          <button type="button" disabled={page >= pageCount - 1} onClick={() => setPage((current) => current + 1)} className="rounded-lg border border-[#c9d7e7] px-3 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-50">
+          {canManage && data && <span aria-current="page" className="rounded-lg bg-[#0284c7] px-3 py-2 font-semibold text-white">{page + 1}</span>}
+          <button type="button" disabled={!canManage || !data || loading || page >= data.totalPages - 1} onClick={() => setPage((current) => current + 1)} className="rounded-lg border border-[#c9d7e7] px-3 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-50">
             Sau
           </button>
         </nav>
