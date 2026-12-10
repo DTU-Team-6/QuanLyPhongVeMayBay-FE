@@ -70,7 +70,7 @@ export const paymentService = {
   },
 
   /**
-   * Gửi tham số callback từ VNPay lên BE để xác thực chữ ký HMAC-SHA512 và ghi nhận kết quả
+   * Xác thực thông tin VNPay trả về và đọc trạng thái đã được ghi nhận từ IPN
    * @param {string} queryString - Chuỗi query params trả về từ VNPay
    * @returns {Promise<Object>} PaymentCallbackResponse
    */

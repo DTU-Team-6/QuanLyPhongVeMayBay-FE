@@ -54,3 +54,10 @@
   thước chunk có sẵn.
 - Xác minh lại 2026-12-01 (sau khi mục 4 đã commit): `node --test` 34/34 pass;
   `npm run build` thành công (142 modules).
+
+## Cập nhật 2026-12-10
+
+- Link thanh toán chỉ dùng cho đúng đơn và phương thức đang chọn. Phản hồi cũ bị bỏ qua nếu khách đổi lựa chọn trong khi chờ API.
+- Trang kết quả VNPay hiển thị trạng thái chờ IPN, tự kiểm tra lại trong thời gian ngắn và có nút kiểm tra thủ công.
+- Dashboard hiển thị mục không tải được và cho thử lại. Số 0 chỉ hiển thị khi API trả về giá trị 0.
+- `npm run build` thành công, `npm test` đạt 34/34. Kiểm tra trình duyệt với API mô phỏng đạt cả ba luồng trên.

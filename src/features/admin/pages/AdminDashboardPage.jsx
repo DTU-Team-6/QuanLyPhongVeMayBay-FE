@@ -57,6 +57,14 @@ function GrowthBadge({ growth, fallbackLabel }) {
   );
 }
 
+function DashboardUnavailable({ loading }) {
+  return (
+    <p className="px-5 py-8 text-center text-sm text-[#64748b]">
+      {loading ? 'Đang tải dữ liệu…' : 'Dữ liệu hiện chưa khả dụng.'}
+    </p>
+  );
+}
+
 export default function AdminDashboardPage() {
   const { user, loading: authLoading } = useAuth();
   const isAdmin = user?.vaiTro === 'ADMIN';
@@ -66,21 +74,22 @@ export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState('staff');
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
+  const [loadErrors, setLoadErrors] = useState([]);
   const [metrics, setMetrics] = useState({
     report: null,
     prevReport: null,
     airlineReport: null,
-    ticketsTotal: 0,
-    ticketsPending: 0,
-    ticketsPaid: 0,
-    ticketsCancelled: 0,
-    recentTickets: [],
+    ticketsTotal: null,
+    ticketsPending: null,
+    ticketsPaid: null,
+    ticketsCancelled: null,
+    recentTickets: null,
     employeesTotal: null,
-    employees: [],
-    newsTotal: 0,
-    recentNews: [],
+    employees: null,
+    newsTotal: null,
+    recentNews: null,
     conversationsTotal: null,
-    conversations: [],
+    conversations: null,
   });
 
   const currentPeriod = PERIOD_OPTIONS.find((p) => p.key === periodKey) || PERIOD_OPTIONS[1];
@@ -136,23 +145,36 @@ export default function AdminDashboardPage() {
       isAdmin ? chatService.conversations(0, 6) : Promise.resolve(null),
     ]);
 
-    setMetrics({
-      report: reportRes.status === 'fulfilled' ? reportRes.value : null,
-      prevReport: prevReportRes.status === 'fulfilled' ? prevReportRes.value : null,
-      airlineReport: airlineRes.status === 'fulfilled' ? airlineRes.value : null,
-      ticketsTotal: ticketsRes.status === 'fulfilled' ? (ticketsRes.value?.totalElements ?? 0) : 0,
-      ticketsPending: pendingRes.status === 'fulfilled' ? (pendingRes.value?.totalElements ?? 0) : 0,
-      ticketsPaid: paidRes.status === 'fulfilled' ? (paidRes.value?.totalElements ?? 0) : 0,
-      ticketsCancelled: cancelledRes.status === 'fulfilled' ? (cancelledRes.value?.totalElements ?? 0) : 0,
-      recentTickets: ticketsRes.status === 'fulfilled' ? (ticketsRes.value?.content || []) : [],
-      newsTotal: newsRes.status === 'fulfilled' ? (newsRes.value?.totalElements ?? 0) : 0,
-      recentNews: newsRes.status === 'fulfilled' ? (newsRes.value?.content || []) : [],
-      employeesTotal: employeesRes.status === 'fulfilled' && employeesRes.value ? (employeesRes.value.tongSo ?? 0) : null,
-      employees: employeesRes.status === 'fulfilled' && employeesRes.value ? (employeesRes.value.nhanVien || []) : [],
-      conversationsTotal: chatRes.status === 'fulfilled' && chatRes.value ? (chatRes.value.totalElements ?? chatRes.value.content?.length ?? 0) : null,
-      conversations: chatRes.status === 'fulfilled' && chatRes.value ? (chatRes.value.content || []) : [],
-    });
-    setLastUpdated(new Date());
+    const nextMetrics = {
+      report: reportRes.value?.summary ? reportRes.value : null,
+      prevReport: prevReportRes.value?.summary ? prevReportRes.value : null,
+      airlineReport: Array.isArray(airlineRes.value?.items) ? airlineRes.value : null,
+      ticketsTotal: ticketsRes.value?.totalElements ?? null,
+      ticketsPending: pendingRes.value?.totalElements ?? null,
+      ticketsPaid: paidRes.value?.totalElements ?? null,
+      ticketsCancelled: cancelledRes.value?.totalElements ?? null,
+      recentTickets: ticketsRes.value?.content ?? null,
+      newsTotal: newsRes.value?.totalElements ?? null,
+      recentNews: newsRes.value?.content ?? null,
+      employeesTotal: employeesRes.value?.tongSo ?? null,
+      employees: employeesRes.value?.nhanVien ?? null,
+      conversationsTotal: chatRes.value?.totalElements ?? chatRes.value?.content?.length ?? null,
+      conversations: chatRes.value?.content ?? null,
+    };
+    const failures = [
+      !nextMetrics.report && 'báo cáo kỳ này',
+      !nextMetrics.prevReport && prevRange.startDate && prevRange.endDate && 'báo cáo kỳ trước',
+      !nextMetrics.airlineReport && 'doanh thu theo hãng',
+      (nextMetrics.ticketsTotal == null || nextMetrics.recentTickets == null) && 'danh sách vé',
+      [nextMetrics.ticketsPending, nextMetrics.ticketsPaid, nextMetrics.ticketsCancelled].includes(null)
+        && 'trạng thái vé',
+      (nextMetrics.newsTotal == null || nextMetrics.recentNews == null) && 'tin tức',
+      isAdmin && (nextMetrics.employeesTotal == null || nextMetrics.employees == null) && 'nhân sự',
+      isAdmin && (nextMetrics.conversationsTotal == null || nextMetrics.conversations == null) && 'hội thoại',
+    ].filter(Boolean);
+    setMetrics(nextMetrics);
+    setLoadErrors(failures);
+    setLastUpdated(failures.length === 0 ? new Date() : null);
     setLoading(false);
   }, [currentPeriod.groupBy, currentPeriod.key, isAdmin, isStaffOrAdmin]);
 
@@ -164,16 +186,20 @@ export default function AdminDashboardPage() {
 
   const effectiveTab = !isAdmin && activeTab !== 'news' ? 'news' : activeTab;
 
-  const revenue = Number(metrics.report?.summary?.tongDoanhThu || 0);
-  const prevRevenue = Number(metrics.prevReport?.summary?.tongDoanhThu || 0);
-  const revGrowth = metrics.report && metrics.prevReport ? calculateGrowth(revenue, prevRevenue) : null;
+  const revenue = metrics.report?.summary.tongDoanhThu ?? null;
+  const prevRevenue = metrics.prevReport?.summary.tongDoanhThu ?? null;
+  const revGrowth = revenue != null && prevRevenue != null ? calculateGrowth(Number(revenue), Number(prevRevenue)) : null;
 
-  const soldTickets = Number(metrics.report?.summary?.tongSoVe || 0);
-  const prevSoldTickets = Number(metrics.prevReport?.summary?.tongSoVe || 0);
-  const ticketGrowth = metrics.report && metrics.prevReport ? calculateGrowth(soldTickets, prevSoldTickets) : null;
-  const paidOrders = Number(metrics.report?.summary?.tongSoDonDatCho || 0);
+  const soldTickets = metrics.report?.summary.tongSoVe ?? null;
+  const prevSoldTickets = metrics.prevReport?.summary.tongSoVe ?? null;
+  const ticketGrowth = soldTickets != null && prevSoldTickets != null ? calculateGrowth(soldTickets, prevSoldTickets) : null;
+  const paidOrders = metrics.report?.summary.tongSoDonDatCho ?? null;
 
-  const paidPercent = metrics.ticketsTotal > 0 ? Math.round((metrics.ticketsPaid / metrics.ticketsTotal) * 100) : 0;
+  const hasTicketStatuses = ![metrics.ticketsPending, metrics.ticketsPaid, metrics.ticketsCancelled].includes(null);
+  let paidPercent = null;
+  if (metrics.ticketsTotal != null && metrics.ticketsPaid != null) {
+    paidPercent = metrics.ticketsTotal > 0 ? Math.round((metrics.ticketsPaid / metrics.ticketsTotal) * 100) : 0;
+  }
 
   return (
     <AdminShell user={user} activeKey="dashboard">
@@ -252,6 +278,15 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
+      {loadErrors.length > 0 && (
+        <div role="alert" className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Không tải được dữ liệu {loadErrors.join(', ')}.{' '}
+          <button type="button" onClick={loadDashboard} disabled={loading} className="font-semibold underline">
+            {loading ? 'Đang thử lại…' : 'Thử lại'}
+          </button>
+        </div>
+      )}
+
       {/* 4 Thẻ chỉ số KPI */}
       <section aria-label="Chỉ số hiệu suất chính" className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* KPI 1: Doanh thu */}
@@ -260,7 +295,7 @@ export default function AdminDashboardPage() {
             <div>
               <p className="text-xs font-medium text-[#64748b]">Doanh thu ({currentPeriod.label.toLowerCase()})</p>
               <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-[#0f172a]">
-                {formatCurrency(revenue)}
+                {revenue == null ? '—' : formatCurrency(revenue)}
               </p>
             </div>
             <span className="flex size-10 items-center justify-center rounded-xl bg-sky-50 text-[#0284c7] ring-1 ring-sky-100">
@@ -270,7 +305,7 @@ export default function AdminDashboardPage() {
             </span>
           </div>
           <div className="mt-4 border-t border-[#f1f5f9] pt-3">
-            <GrowthBadge growth={revGrowth} fallbackLabel={`${paidOrders} đơn đã thanh toán`} />
+            <GrowthBadge growth={revGrowth} fallbackLabel={paidOrders == null ? '—' : `${paidOrders} đơn đã thanh toán`} />
           </div>
         </div>
 
@@ -280,7 +315,7 @@ export default function AdminDashboardPage() {
             <div>
               <p className="text-xs font-medium text-[#64748b]">Vé bán ra ({currentPeriod.label.toLowerCase()})</p>
               <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-[#0f172a]">
-                {soldTickets.toLocaleString('vi-VN')} <span className="text-sm font-medium text-[#64748b]">vé</span>
+                {soldTickets?.toLocaleString('vi-VN') ?? '—'} <span className="text-sm font-medium text-[#64748b]">vé</span>
               </p>
             </div>
             <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
@@ -290,7 +325,7 @@ export default function AdminDashboardPage() {
             </span>
           </div>
           <div className="mt-4 border-t border-[#f1f5f9] pt-3">
-            <GrowthBadge growth={ticketGrowth} fallbackLabel={`${paidOrders} đơn đặt chỗ thành công`} />
+            <GrowthBadge growth={ticketGrowth} fallbackLabel={paidOrders == null ? '—' : `${paidOrders} đơn đặt chỗ thành công`} />
           </div>
         </div>
 
@@ -300,7 +335,7 @@ export default function AdminDashboardPage() {
             <div>
               <p className="text-xs font-medium text-[#64748b]">Tổng vé trên hệ thống</p>
               <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-[#0f172a]">
-                {metrics.ticketsTotal.toLocaleString('vi-VN')}
+                {metrics.ticketsTotal?.toLocaleString('vi-VN') ?? '—'}
               </p>
             </div>
             <span className="flex size-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100">
@@ -312,10 +347,12 @@ export default function AdminDashboardPage() {
           <div className="mt-4 border-t border-[#f1f5f9] pt-3">
             <div className="flex items-center justify-between text-xs text-[#64748b]">
               <span>Tỷ lệ đã thanh toán</span>
-              <span className="font-semibold tabular-nums text-[#0f172a]">{paidPercent}%</span>
+              <span className="font-semibold tabular-nums text-[#0f172a]">{paidPercent == null ? '—' : `${paidPercent}%`}</span>
             </div>
             <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#f1f5f9]">
-              <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${paidPercent}%` }} />
+              {paidPercent != null && (
+                <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${paidPercent}%` }} />
+              )}
             </div>
           </div>
         </div>
@@ -328,7 +365,7 @@ export default function AdminDashboardPage() {
                 {isAdmin ? 'Nhân sự phòng vé' : 'Bài viết tin tức'}
               </p>
               <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-[#0f172a]">
-                {isAdmin ? (metrics.employeesTotal ?? '—') : metrics.newsTotal}
+                {(isAdmin ? metrics.employeesTotal : metrics.newsTotal) ?? '—'}
               </p>
             </div>
             <span className="flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100">
@@ -338,8 +375,8 @@ export default function AdminDashboardPage() {
             </span>
           </div>
           <div className="mt-4 flex items-center justify-between border-t border-[#f1f5f9] pt-3 text-xs text-[#64748b]">
-            <span>{metrics.newsTotal} bài tin tức</span>
-            {isAdmin && <span>{metrics.conversationsTotal ?? 0} hội thoại chat</span>}
+            <span>{metrics.newsTotal ?? '—'} bài tin tức</span>
+            {isAdmin && <span>{metrics.conversationsTotal ?? '—'} hội thoại chat</span>}
           </div>
         </div>
       </section>
@@ -362,7 +399,8 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
 
-          <RevenueAreaChart items={metrics.report?.items || []} loading={loading} />
+          {metrics.report ? <RevenueAreaChart items={metrics.report.items || []} loading={loading} />
+            : <DashboardUnavailable loading={loading} />}
 
           {/* Tỷ trọng hãng bay ngay dưới biểu đồ */}
           <div className="mt-6 border-t border-[#f1f5f9] pt-5">
@@ -372,7 +410,8 @@ export default function AdminDashboardPage() {
               </h3>
               <span className="text-[11px] text-[#64748b]">{currentPeriod.label}</span>
             </div>
-            <AirlineRevenueBars items={metrics.airlineReport?.items || []} />
+            {metrics.airlineReport ? <AirlineRevenueBars items={metrics.airlineReport.items} />
+              : <DashboardUnavailable loading={loading} />}
           </div>
         </div>
 
@@ -387,18 +426,16 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
 
-          <TicketStatusDonut
-            paid={metrics.ticketsPaid}
-            pending={metrics.ticketsPending}
-            cancelled={metrics.ticketsCancelled}
-          />
+          {hasTicketStatuses ? (
+            <TicketStatusDonut paid={metrics.ticketsPaid} pending={metrics.ticketsPending} cancelled={metrics.ticketsCancelled} />
+          ) : <DashboardUnavailable loading={loading} />}
 
           <div className="mt-6 rounded-xl bg-[#f0f9ff] p-3.5 text-xs text-[#0369a1] ring-1 ring-[#bae6fd]/60">
             <p className="font-semibold">Lưu ý vận hành</p>
             <p className="mt-1 leading-5 text-[#075985]">
-              {metrics.ticketsPending > 0
-                ? `Hiện có ${metrics.ticketsPending} vé đang chờ thanh toán cần theo dõi.`
-                : 'Không có vé tồn đọng chờ thanh toán. Hệ thống vận hành ổn định.'}
+              {metrics.ticketsPending == null && 'Chưa xác định được số vé đang chờ thanh toán.'}
+              {metrics.ticketsPending === 0 && 'Không có vé tồn đọng chờ thanh toán.'}
+              {metrics.ticketsPending > 0 && `Hiện có ${metrics.ticketsPending} vé đang chờ thanh toán cần theo dõi.`}
             </p>
           </div>
         </div>
@@ -421,7 +458,7 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
 
-          {metrics.recentTickets.length === 0 ? (
+          {metrics.recentTickets == null ? <DashboardUnavailable loading={loading} /> : metrics.recentTickets.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
               <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-[#f1f5f9] text-[#64748b]">
                 <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7}>
@@ -501,7 +538,7 @@ export default function AdminDashboardPage() {
                     effectiveTab === 'staff' ? 'bg-white text-[#0f172a] shadow-xs' : 'text-[#64748b] hover:text-[#0f172a]'
                   }`}
                 >
-                  Nhân sự ({metrics.employeesTotal ?? 0})
+                  Nhân sự ({metrics.employeesTotal ?? '—'})
                 </button>
               )}
               <button
@@ -513,7 +550,7 @@ export default function AdminDashboardPage() {
                   effectiveTab === 'news' ? 'bg-white text-[#0f172a] shadow-xs' : 'text-[#64748b] hover:text-[#0f172a]'
                 }`}
               >
-                Tin tức ({metrics.newsTotal})
+                Tin tức ({metrics.newsTotal ?? '—'})
               </button>
               {isAdmin && (
                 <button
@@ -525,7 +562,7 @@ export default function AdminDashboardPage() {
                     effectiveTab === 'chat' ? 'bg-white text-[#0f172a] shadow-xs' : 'text-[#64748b] hover:text-[#0f172a]'
                   }`}
                 >
-                  Hội thoại ({metrics.conversationsTotal ?? 0})
+                  Hội thoại ({metrics.conversationsTotal ?? '—'})
                 </button>
               )}
             </div>
@@ -540,7 +577,7 @@ export default function AdminDashboardPage() {
 
           <div className="flex-1 divide-y divide-[#f1f5f9]">
             {effectiveTab === 'staff' && (
-              metrics.employees.length === 0 ? (
+              metrics.employees == null ? <DashboardUnavailable loading={loading} /> : metrics.employees.length === 0 ? (
                 <div className="px-5 py-14 text-center text-xs text-[#64748b]">
                   {loading ? 'Đang tải danh sách nhân sự...' : 'Chưa có nhân viên nào.'}
                 </div>
@@ -571,7 +608,7 @@ export default function AdminDashboardPage() {
             )}
 
             {effectiveTab === 'news' && (
-              metrics.recentNews.length === 0 ? (
+              metrics.recentNews == null ? <DashboardUnavailable loading={loading} /> : metrics.recentNews.length === 0 ? (
                 <div className="flex flex-col items-center justify-center px-5 py-14 text-center">
                   <p className="text-xs font-semibold text-[#334155]">Chưa có bài viết tin tức nào</p>
                   <Link
@@ -602,7 +639,7 @@ export default function AdminDashboardPage() {
             )}
 
             {effectiveTab === 'chat' && (
-              metrics.conversations.length === 0 ? (
+              metrics.conversations == null ? <DashboardUnavailable loading={loading} /> : metrics.conversations.length === 0 ? (
                 <div className="px-5 py-14 text-center text-xs text-[#64748b]">
                   Chưa có cuộc hội thoại nào từ khách hàng.
                 </div>

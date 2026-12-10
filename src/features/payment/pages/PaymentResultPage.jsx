@@ -14,45 +14,61 @@ export default function PaymentResultPage({ isCancelled = false }) {
   const [loading, setLoading] = useState(!isCancelled);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
-  const verifiedKeyRef = useRef(null);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const initialRequest = useRef(null);
+  const query = searchParams.toString();
 
   useEffect(() => {
     if (isCancelled) return;
 
-    const queryKey = searchParams.toString();
-    if (verifiedKeyRef.current === queryKey) return;
-    verifiedKeyRef.current = queryKey;
+    const params = new URLSearchParams(query);
+    const method = params.get('phuongThuc');
+    const isVnPay = Boolean(params.get('vnp_TxnRef')) || method === 'VNPAY';
+    const token = params.get('token') || params.get('orderId');
+    params.delete('phuongThuc');
+    let active = true;
+    let pollTimer;
 
-    const phuongThuc = searchParams.get('phuongThuc');
-    const vnpTxnRef = searchParams.get('vnp_TxnRef');
-    const token = searchParams.get('token') || searchParams.get('orderId');
+    const requestResult = async () => {
+      if (isVnPay) return paymentService.verifyVnPayCallback(params.toString());
+      if (token) return paymentService.capturePayPalOrder(token);
+      throw new Error('Không tìm thấy thông tin giao dịch để xác nhận.');
+    };
 
-    const verify = async () => {
-      setLoading(true);
-      setError(null);
+    const verify = async (request, pollsLeft) => {
       try {
-        if (vnpTxnRef || phuongThuc === 'VNPAY') {
-          const params = new URLSearchParams(searchParams);
-          params.delete('phuongThuc');
-          const res = await paymentService.verifyVnPayCallback(params.toString());
-          setResult(res);
-        } else if (token || phuongThuc === 'PAYPAL') {
-          const res = await paymentService.capturePayPalOrder(token);
-          setResult(res);
-        } else {
-          setError('Không tìm thấy thông tin giao dịch để xác nhận.');
+        const response = await request;
+        if (!active) return;
+        if (!response?.trangThai) throw new Error('Máy chủ chưa trả về trạng thái giao dịch.');
+        setError(null);
+        setResult(response);
+        if (isVnPay && response.trangThai === 'CHO_XU_LY' && pollsLeft > 0) {
+          pollTimer = window.setTimeout(() => verify(requestResult(), pollsLeft - 1), 2000);
         }
       } catch (err) {
-        setError(err.message || 'Không thể xác nhận giao dịch với máy chủ.');
+        if (active) setError(err.message || 'Không thể xác nhận giao dịch với máy chủ.');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
-    verify();
-  }, [isCancelled, searchParams]);
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    const key = JSON.stringify([query, refreshCount]);
+    if (initialRequest.current?.key !== key) {
+      initialRequest.current = { key, promise: requestResult() };
+    }
+    verify(initialRequest.current.promise, 4);
+
+    return () => {
+      active = false;
+      window.clearTimeout(pollTimer);
+    };
+  }, [isCancelled, query, refreshCount]);
 
   const isSuccess = !isCancelled && result?.trangThai === 'THANH_CONG';
+  const isPending = result?.trangThai === 'CHO_XU_LY';
 
   return (
     <div className="w-full bg-[#f8fafc] min-h-[calc(100vh-72px)] py-12 px-4">
@@ -83,19 +99,19 @@ export default function PaymentResultPage({ isCancelled = false }) {
               </Link>
             </div>
           </div>
-        ) : error ? (
+        ) : error && !isPending ? (
           <div className="text-center py-4">
             <div className="size-14 mx-auto rounded-full bg-red-100 text-red-600 flex items-center justify-center text-2xl font-bold mb-4">
               ✕
             </div>
-            <h1 className="text-[20px] font-bold text-[#0f172a]">Xác nhận thanh toán thất bại</h1>
+            <h1 className="text-[20px] font-bold text-[#0f172a]">Chưa thể kiểm tra giao dịch</h1>
             <p className="text-[13px] text-red-600 mt-2">{error}</p>
             <div className="mt-6 flex justify-center gap-3">
               <Link
-                to="/tai-khoan/thanh-toan"
+                to="/tai-khoan/lich-su-giao-dich"
                 className="px-5 py-2 bg-[#0284c7] text-white text-[13px] font-semibold rounded-[8px] hover:bg-[#0369a1]"
               >
-                Quay lại thanh toán
+                Xem lịch sử giao dịch
               </Link>
               <Link
                 to="/"
@@ -110,15 +126,17 @@ export default function PaymentResultPage({ isCancelled = false }) {
             <div className="text-center mb-6">
               <div
                 className={`size-14 mx-auto rounded-full flex items-center justify-center text-2xl font-bold mb-3 ${
-                  isSuccess ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'
+                  isSuccess ? 'bg-green-100 text-green-600'
+                    : isPending ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-600'
                 }`}
               >
-                {isSuccess ? '✓' : '✕'}
+                {isSuccess ? '✓' : isPending ? '…' : '✕'}
               </div>
               <h1 className="text-[20px] font-bold text-[#0f172a]">
-                {isSuccess ? 'Thanh toán thành công' : 'Thanh toán không thành công'}
+                {isSuccess ? 'Thanh toán thành công'
+                  : isPending ? 'Đang chờ VNPay xác nhận' : 'Thanh toán không thành công'}
               </h1>
-              <p className="text-[13px] text-[#64748b] mt-1">{result?.thongBao}</p>
+              <p role="status" className="text-[13px] text-[#64748b] mt-1">{error || result?.thongBao}</p>
             </div>
 
             <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] p-4 flex flex-col gap-2.5 text-[13px]">
@@ -149,7 +167,16 @@ export default function PaymentResultPage({ isCancelled = false }) {
               >
                 Xem lịch sử giao dịch
               </Link>
-              {!isSuccess && (
+              {isPending && (
+                <button
+                  type="button"
+                  onClick={() => setRefreshCount((count) => count + 1)}
+                  className="px-5 py-2.5 border border-[#0284c7] text-[#0284c7] text-[13px] font-semibold rounded-[8px] hover:bg-[#f0f9ff]"
+                >
+                  Kiểm tra lại
+                </button>
+              )}
+              {!isSuccess && !isPending && (
                 <Link
                   to="/tai-khoan/thanh-toan"
                   className="px-5 py-2.5 border border-[#0284c7] text-[#0284c7] text-[13px] font-semibold rounded-[8px] hover:bg-[#f0f9ff]"

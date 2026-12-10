@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AccountSidebar from '../../account/components/AccountSidebar';
 import Loading from '../../../components/common/Loading';
@@ -30,10 +30,12 @@ export default function PaymentPage() {
   // Khi khác null: đang mở hộp thoại xác nhận hủy cho danh sách đơn này.
   const [cancelCandidates, setCancelCandidates] = useState(null);
 
-  // Dữ liệu PayPal đã khởi tạo từ BE để hiển thị cả VND & USD trước khi chuyển hướng
-  const [paypalPrepared, setPaypalPrepared] = useState(null);
-  // Dữ liệu VNPAY đã khởi tạo từ BE để hiển thị mã QR VNPAY
-  const [vnpayPrepared, setVnpayPrepared] = useState(null);
+  const [preparedPayment, setPreparedPayment] = useState(null);
+  const paymentRequest = useRef(0);
+  const invalidatePreparedPayment = useCallback(() => {
+    paymentRequest.current += 1;
+    setPreparedPayment(null);
+  }, []);
   const [vnpayTab, setVnpayTab] = useState('QR'); // 'QR' | 'ATM'
   const [vnpayBank, setVnpayBank] = useState('NCB');
   const [vnpayCardNumber, setVnpayCardNumber] = useState('9704198526191432198');
@@ -43,6 +45,7 @@ export default function PaymentPage() {
   const [vnpayStep, setVnpayStep] = useState('CARD'); // 'CARD' | 'OTP'
 
   const loadPendingBookings = useCallback(async () => {
+    invalidatePreparedPayment();
     setLoading(true);
     setError(null);
     try {
@@ -69,7 +72,7 @@ export default function PaymentPage() {
     } finally {
       setLoading(false);
     }
-  }, [state]);
+  }, [state, invalidatePreparedPayment]);
 
   useEffect(() => {
     loadPendingBookings();
@@ -83,12 +86,19 @@ export default function PaymentPage() {
 
   // Chỉ lấy giaTien từ BE khi chọn đúng 1 đơn (BE thanh toán theo từng datChoId, không tự cộng ở FE)
   const singleSelectedBooking = selectedBookings.length === 1 ? selectedBookings[0] : null;
+  const currentPayment = singleSelectedBooking
+    && preparedPayment
+    && preparedPayment.datChoId === singleSelectedBooking.datChoId
+    && preparedPayment.phuongThuc === paymentMethod
+    ? preparedPayment
+    : null;
+  const paypalPrepared = paymentMethod === 'PAYPAL' ? currentPayment : null;
+  const vnpayPrepared = paymentMethod === 'VNPAY' ? currentPayment : null;
 
   const isAllSelected = pendingList.length > 0 && selectedIds.length === pendingList.length;
 
   const toggleSelectOne = (datChoId) => {
-    setPaypalPrepared(null);
-    setVnpayPrepared(null);
+    invalidatePreparedPayment();
     setActionError(null);
     setActionNotice(null);
     setSelectedIds((prev) =>
@@ -97,8 +107,7 @@ export default function PaymentPage() {
   };
 
   const toggleSelectAll = () => {
-    setPaypalPrepared(null);
-    setVnpayPrepared(null);
+    invalidatePreparedPayment();
     setActionError(null);
     setActionNotice(null);
     if (isAllSelected) {
@@ -110,8 +119,7 @@ export default function PaymentPage() {
 
   const handleMethodChange = (method) => {
     setPaymentMethod(method);
-    setPaypalPrepared(null);
-    setVnpayPrepared(null);
+    invalidatePreparedPayment();
     setActionError(null);
   };
 
@@ -132,6 +140,7 @@ export default function PaymentPage() {
       setCancelCandidates(null);
       return;
     }
+    invalidatePreparedPayment();
     setProcessing(true);
     setActionError(null);
     setActionNotice(null);
@@ -160,6 +169,7 @@ export default function PaymentPage() {
   };
 
   const handleProceedPayment = async () => {
+    if (processing) return;
     if (selectedBookings.length === 0) {
       setActionError('Vui lòng chọn một mã đặt chỗ cần thanh toán.');
       return;
@@ -172,6 +182,7 @@ export default function PaymentPage() {
     }
 
     const target = selectedBookings[0];
+    const requestId = ++paymentRequest.current;
     setProcessing(true);
     setActionError(null);
     setActionNotice(null);
@@ -189,19 +200,18 @@ export default function PaymentPage() {
         returnUrl,
       });
 
-      if (!paymentRes?.paymentUrl) {
-        setActionError('Máy chủ không trả về đường dẫn thanh toán.');
+      if (requestId !== paymentRequest.current) return;
+
+      if (!paymentRes?.paymentUrl
+          || paymentRes.datChoId !== target.datChoId
+          || paymentRes.phuongThuc !== paymentMethod) {
+        setActionError('Máy chủ không trả về đường dẫn cho đơn và phương thức đã chọn.');
         return;
       }
 
-      if (paymentMethod === 'PAYPAL') {
-        // Quy tắc bắt buộc: hiển thị cả VND và USD do BE trả về trước khi thanh toán PayPal
-        setPaypalPrepared(paymentRes);
-      } else {
-        // Hiển thị khung thanh toán quét mã VNPAY-QR
-        setVnpayPrepared(paymentRes);
-      }
+      setPreparedPayment(paymentRes);
     } catch (err) {
+      if (requestId !== paymentRequest.current) return;
       if (err instanceof ApiError && (err.status === 401 || err.code === 'UNAUTHORIZED')) {
         setActionError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để thanh toán.');
       } else {
@@ -786,7 +796,7 @@ export default function PaymentPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => { window.location.href = vnpayPrepared.paymentUrl; }}
+                                onClick={handleOpenVnPay}
                                 className="px-5 py-2 bg-[#ed1c24] hover:bg-[#c9141b] text-white text-[13px] font-bold rounded-[6px] transition cursor-pointer shadow-xs flex items-center gap-1.5"
                               >
                                 <span>Xác nhận thanh toán Thẻ NCB →</span>
