@@ -4,9 +4,9 @@ import { getCookie } from '../utils/csrf';
  * Địa chỉ gốc backend đọc từ biến môi trường VITE_API_BASE_URL,
  * không viết cứng trong code. Tiền tố /api/v1 đặt tại đây.
  */
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/+$/, '');
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 const API_PREFIX = '/api/v1';
-const AUTH_ENDPOINTS = new Set(['/auth/csrf', '/auth/login', '/auth/register', '/auth/logout', '/auth/refresh']);
+const AUTH_ENDPOINTS = new Set(['/auth/csrf', '/auth/login', '/auth/register', '/auth/logout', '/auth/refresh', '/auth/forgot-password', '/auth/verify-reset-code', '/auth/reset-password']);
 let refreshInFlight = null;
 
 /**
@@ -30,7 +30,7 @@ export class ApiError extends Error {
  */
 export async function apiClient(endpoint, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
-  if (method === 'POST' && ['/auth/login', '/auth/logout'].includes(endpoint)) {
+  if (method === 'POST' && ['/auth/login', '/auth/logout', '/auth/forgot-password', '/auth/verify-reset-code', '/auth/reset-password'].includes(endpoint)) {
     return withSessionLock(() => request(endpoint, options, false));
   }
   return request(endpoint, options, false);
@@ -77,6 +77,15 @@ export function refreshSession() {
 }
 
 async function request(endpoint, options, binary, allowRefresh = true, allowCsrfRetry = true) {
+  if (!BASE_URL) {
+    throw new ApiError({
+      message: 'Chưa cấu hình VITE_API_BASE_URL. Hãy tạo file .env theo .env.example.',
+      status: 0,
+      code: 'API_BASE_URL_MISSING',
+      details: [],
+    });
+  }
+
   const url = `${BASE_URL}${API_PREFIX}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
   const method = (options.method || 'GET').toUpperCase();

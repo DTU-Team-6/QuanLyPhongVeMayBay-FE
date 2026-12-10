@@ -10,7 +10,7 @@ Dùng được trên cả macOS và Windows (lệnh `npm` giống nhau).
 2. **Lấy code:** `git clone` repo `QuanLyPhongVeMayBay-FE`, `git checkout develop`, rồi tạo nhánh làm việc từ đó (xem `05-git-va-quy-trinh.md`).
 3. **Cài thư viện:** `npm install`.
 4. **Chạy dev:** `npm run dev`, mở địa chỉ Vite in ra (mặc định `http://localhost:5173`).
-5. **Kết nối backend:** cần backend đang chạy ở `http://localhost:8080`. Tạo file `.env` với `VITE_API_BASE_URL=http://localhost:8080` (xem `02-ket-noi-backend.md`).
+5. **Cấu hình backend:** sao chép `.env.example` thành `.env`, đặt `VITE_API_BASE_URL=http://localhost:8080`, rồi khởi động lại Vite. Backend cần chạy ở địa chỉ này để các chức năng gọi API hoạt động (xem `02-ket-noi-backend.md`).
 
 ## Kiểm thử đăng ký, đăng nhập và tài khoản
 
@@ -43,5 +43,6 @@ Tailwind CSS đã được nhóm chọn. Với Vite, dùng plugin Vite chính th
 | `npm error code ETIMEDOUT` khi `npm install` | Lỗi mạng, không phải lỗi project. Thử `npm install --fetch-timeout=120000 --fetch-retries=5`. Kiểm tra kết nối bằng `npm ping`, `npm config get registry` (phải là `https://registry.npmjs.org/`), `npm config get proxy` (thường phải là `null`). Đổi mạng hoặc bật/tắt VPN nếu vẫn lỗi |
 | Vite cảnh báo hoặc báo lỗi về phiên bản Node | Node quá cũ. Cài lại Node 20.19+ hoặc 22.12+ |
 | Cổng 5173 đang bận | Vite thường tự chuyển sang cổng kế tiếp và in địa chỉ mới ra terminal. CORS ở backend phải cho phép đúng origin FE đang chạy |
+| API báo thiếu `VITE_API_BASE_URL` | Tạo `.env` từ `.env.example`, kiểm tra địa chỉ backend rồi khởi động lại Vite |
 | Trình duyệt báo lỗi CORS khi gọi API | Backend chưa cho phép origin của FE (và vì dùng cookie nên phải bật credentials). Báo người dùng để sửa phía backend, không tự tắt kiểm tra ở trình duyệt |
 | Lỡ chạy `npm create vite` trong repo đã có project, file của nhóm bị ghi đè | **Chưa commit thì khôi phục được.** `git diff --stat` để xem, `git restore .` để trả file đã có về bản trong `develop`, `git clean -n -d` để xem trước các file thừa Vite tạo thêm, rồi `git clean -f -d` để xoá. Kiểm tra lại bằng `git status` phải ra `working tree clean` |

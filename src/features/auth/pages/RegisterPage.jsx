@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authService } from '../../../services/authService';
-import { adultDateLimit, validateRegistration } from '../authValidation.js';
+import { MIN_DATE_OF_BIRTH, adultDateLimit, validateRegistration } from '../authValidation.js';
 
 const backendFieldNames = {
   email: 'email',
@@ -13,6 +13,32 @@ const backendFieldNames = {
   cmndPassport: 'identityDocument',
   quocTich: 'nationality',
 };
+
+const nationalities = [
+  ['🇻🇳', 'Việt Nam'],
+  ['🇺🇸', 'Hoa Kỳ'],
+  ['🇯🇵', 'Nhật Bản'],
+  ['🇰🇷', 'Hàn Quốc'],
+  ['🇨🇳', 'Trung Quốc'],
+  ['🇹🇼', 'Đài Loan'],
+  ['🇹🇭', 'Thái Lan'],
+  ['🇸🇬', 'Singapore'],
+  ['🇲🇾', 'Malaysia'],
+  ['🇮🇩', 'Indonesia'],
+  ['🇵🇭', 'Philippines'],
+  ['🇰🇭', 'Campuchia'],
+  ['🇱🇦', 'Lào'],
+  ['🇮🇳', 'Ấn Độ'],
+  ['🇦🇺', 'Úc'],
+  ['🇳🇿', 'New Zealand'],
+  ['🇨🇦', 'Canada'],
+  ['🇬🇧', 'Vương quốc Anh'],
+  ['🇫🇷', 'Pháp'],
+  ['🇩🇪', 'Đức'],
+  ['🇮🇹', 'Ý'],
+  ['🇪🇸', 'Tây Ban Nha'],
+  ['🇷🇺', 'Nga'],
+];
 
 function getRegistrationFieldErrors(error) {
   return (error?.details || []).reduce((fieldErrors, detail) => {
@@ -160,7 +186,7 @@ export default function RegisterPage() {
       form.reset();
       navigate('/dang-nhap', {
         replace: true,
-        state: { message: 'Đăng ký thành công. Vui lòng đăng nhập.' },
+        state: { message: 'Đăng ký thành công. Vui lòng đăng nhập.', email: values.email.trim() },
       });
     } catch (error) {
       const fieldErrors = getRegistrationFieldErrors(error);
@@ -231,9 +257,10 @@ export default function RegisterPage() {
               name="dateOfBirth"
               type="date"
               autoComplete="bday"
+              min={MIN_DATE_OF_BIRTH}
               max={adultDateLimit()}
               error={errors.dateOfBirth}
-              hint="Chủ tài khoản phải đủ 18 tuổi."
+              hint="Ngày sinh từ 01/01/1900; chủ tài khoản phải đủ 18 tuổi."
               onChange={() => clearFieldError('dateOfBirth')}
             />
 
@@ -266,10 +293,7 @@ export default function RegisterPage() {
             />
 
             <SelectField label="Quốc tịch" name="nationality" defaultValue="Việt Nam" error={errors.nationality} onChange={() => clearFieldError('nationality')}>
-              <option value="Việt Nam">Việt Nam</option>
-              <option value="Hoa Kỳ">Hoa Kỳ</option>
-              <option value="Nhật Bản">Nhật Bản</option>
-              <option value="Hàn Quốc">Hàn Quốc</option>
+              {nationalities.map(([flag, name]) => <option key={name} value={name}>{flag} {name}</option>)}
               <option value="Khác">Khác</option>
             </SelectField>
 
@@ -293,7 +317,7 @@ export default function RegisterPage() {
 
             <button
               type="submit"
-              className="h-[48px] w-full rounded-[8px] bg-[#0284c7] text-sm font-semibold text-white transition hover:bg-[#0369a1] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7] md:col-span-2 md:justify-self-end md:h-[40px] md:w-auto md:rounded-[6px] md:px-4 md:text-sm"
+              className="h-[48px] w-full cursor-pointer rounded-[8px] bg-[#0284c7] text-sm font-semibold text-white transition hover:bg-[#0369a1] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7] md:col-span-2 md:justify-self-end md:h-[40px] md:w-auto md:rounded-[6px] md:px-4 md:text-sm"
               disabled={isSubmitting}
             >
               {isSubmitting ? 'Đang đăng ký...' : 'Đăng ký'}

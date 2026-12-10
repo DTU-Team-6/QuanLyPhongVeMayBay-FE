@@ -38,7 +38,7 @@ function EyeIcon({ visible }) {
   );
 }
 
-function AuthField({ label, type, name, autoComplete, visible, onToggle, onChange, icon, placeholder }) {
+function AuthField({ label, type, name, autoComplete, defaultValue, visible, onToggle, onChange, icon, placeholder }) {
   const inputType = type === 'password' && visible ? 'text' : type;
 
   return (
@@ -50,6 +50,7 @@ function AuthField({ label, type, name, autoComplete, visible, onToggle, onChang
           type={inputType}
           name={name}
           autoComplete={autoComplete}
+          defaultValue={defaultValue}
           onChange={onChange}
           className="h-[42px] w-full rounded-[8px] border border-[#cbd5e1] bg-white px-3 pr-10 text-sm text-[#0f172a] outline-none transition placeholder:text-[#94a3b8] focus:border-2 focus:border-[#0284c7]"
           placeholder={placeholder || (type === 'email' ? 'name@example.com' : 'Nhập mật khẩu')}
@@ -77,6 +78,7 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [registeredEmail] = useState(() => location.state?.email || '');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [notice, setNotice] = useState(location.state?.message || '');
   const [errorMessage, setErrorMessage] = useState('');
@@ -170,6 +172,7 @@ export default function LoginPage() {
               type="email"
               name="email"
               autoComplete="email"
+              defaultValue={registeredEmail}
               placeholder="minhanh.nguyen@email.com"
               icon={<MailIcon />}
               onChange={() => setErrorMessage('')}
@@ -193,18 +196,17 @@ export default function LoginPage() {
                 />
                 <span>Ghi nhớ đăng nhập</span>
               </label>
-              <button
-                type="button"
-                onClick={() => setNotice('Khôi phục mật khẩu sẽ được bổ sung khi kết nối API.')}
+              <Link
+                to="/quen-mat-khau"
                 className="text-xs font-semibold text-[#0284c7] hover:text-[#0369a1]"
               >
                 Quên mật khẩu?
-              </button>
+              </Link>
             </div>
 
             <button
               type="submit"
-              className="h-[42px] w-full rounded-[8px] bg-[#0284c7] text-sm font-semibold text-white transition hover:bg-[#0369a1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7] disabled:cursor-wait disabled:opacity-70"
+              className="h-[42px] w-full cursor-pointer rounded-[8px] bg-[#0284c7] text-sm font-semibold text-white transition hover:bg-[#0369a1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7] disabled:cursor-wait disabled:opacity-70"
               disabled={isSubmitting}
             >
               {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
@@ -229,7 +231,7 @@ export default function LoginPage() {
                 key={provider}
                 type="button"
                 onClick={() => handleOAuthLogin(provider.toLowerCase())}
-                className="flex h-[42px] items-center justify-center gap-2 rounded-[8px] border border-[#cbd5e1] text-sm font-medium text-[#475569] transition hover:border-[#0284c7] hover:bg-[#f8fafc]"
+                className="flex h-[42px] cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#cbd5e1] text-sm font-medium text-[#475569] transition hover:border-[#0284c7] hover:bg-[#f8fafc]"
               >
                 <span className="font-bold text-[#0284c7]">{provider === 'Google' ? 'G' : 'f'}</span>
                 {provider}
