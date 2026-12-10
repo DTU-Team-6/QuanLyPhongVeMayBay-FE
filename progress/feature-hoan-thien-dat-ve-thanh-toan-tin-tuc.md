@@ -73,3 +73,9 @@
 - Nếu đơn được chọn nằm ngoài trang đầu, tải theo đúng ID. Nếu đơn không còn khả dụng, bỏ chọn và hiển thị lý do.
 - Giao dịch cần đối soát có nhãn riêng và hiển thị số tiền dự kiến.
 - `npm run build` và 34/34 test đạt. Ba kịch bản trên trình duyệt mô phỏng cũng đạt, gồm tìm đúng đơn, đơn không khả dụng và giao dịch chờ đối soát.
+
+### Đặt khứ hồi và thời hạn giữ chỗ
+
+- Gửi hai chiều qua một yêu cầu đặt chỗ. Khi backend trả lỗi, khách có thể sửa lựa chọn rồi thử lại.
+- Trang thanh toán đếm ngược theo `hetHanGiuCho` và khóa khởi tạo giao dịch mới khi hết hạn. Trang nhập hành khách bỏ đồng hồ trước khi có đơn.
+- Build và 34 test đạt. Kiểm tra trên trình duyệt với API mô phỏng đã qua luồng lỗi, thử lại, đếm ngược và hết hạn.

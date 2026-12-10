@@ -4,7 +4,6 @@ import PassengerForm from '../components/PassengerForm';
 import TripSummaryCard from '../components/TripSummaryCard';
 import PaymentSummaryCard from '../components/PaymentSummaryCard';
 import bookingService from '../services/bookingService';
-import paymentService from '../../payment/services/paymentService';
 import { ApiError } from '../../../services/apiClient';
 
 /**
@@ -217,31 +216,21 @@ export default function PassengerInfoPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (!validate(danhSachHanhKhach)) return;
+    if (loaiVe === 'roundTrip' && !chuyenVe?.hangVeId) {
+      setSubmitError({ type: 'gheChiem', message: 'Vui lòng chọn chuyến bay chiều về.' });
+      return;
+    }
 
     setSubmitting(true);
     setSubmitError(null);
 
-    let bookingDi = null;
     try {
-      bookingDi = await bookingService.createBooking(
-        buildBookingRequest(chuyenDi.hangVeId)
-      );
-
-      let bookingVe = null;
-      if (loaiVe === 'roundTrip' && chuyenVe?.hangVeId) {
-        try {
-          bookingVe = await bookingService.createBooking(
-            buildBookingRequest(chuyenVe.hangVeId)
-          );
-        } catch (veErr) {
-          // Rollback đơn chiều đi nếu chiều về thất bại để tránh giữ chỗ/trùng đơn
-          if (bookingDi?.id) {
-            await paymentService.cancelBooking(bookingDi.id).catch(() => {});
-          }
-          throw veErr;
-        }
-      }
+      const request = buildBookingRequest(chuyenDi.hangVeId);
+      const { bookingDi, bookingVe } = loaiVe === 'roundTrip'
+        ? await bookingService.createRoundTrip(request, chuyenVe.hangVeId)
+        : { bookingDi: await bookingService.createBooking(request), bookingVe: null };
 
       navigate('/dat-ve/thanh-toan', {
         state: {

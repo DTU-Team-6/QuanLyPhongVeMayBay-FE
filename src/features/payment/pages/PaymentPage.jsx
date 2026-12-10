@@ -27,6 +27,7 @@ export default function PaymentPage() {
   const [actionError, setActionError] = useState(null);
   const [actionNotice, setActionNotice] = useState(null);
   const [processing, setProcessing] = useState(false);
+  const [now, setNow] = useState(Date.now);
   // Khi khác null: đang mở hộp thoại xác nhận hủy cho danh sách đơn này.
   const [cancelCandidates, setCancelCandidates] = useState(null);
 
@@ -95,6 +96,23 @@ export default function PaymentPage() {
 
   // Chỉ lấy giaTien từ BE khi chọn đúng 1 đơn (BE thanh toán theo từng datChoId, không tự cộng ở FE)
   const singleSelectedBooking = selectedBookings.length === 1 ? selectedBookings[0] : null;
+  const holdDeadline = Date.parse(singleSelectedBooking?.hetHanGiuCho);
+  const secondsLeft = Number.isFinite(holdDeadline) ? Math.max(0, Math.ceil((holdDeadline - now) / 1000)) : null;
+  const holdExpired = secondsLeft === 0;
+  const minutesText = String(Math.floor((secondsLeft ?? 0) / 60)).padStart(2, '0');
+  const secondsText = String((secondsLeft ?? 0) % 60).padStart(2, '0');
+
+  useEffect(() => {
+    if (!Number.isFinite(holdDeadline)) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= holdDeadline) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [holdDeadline]);
+
   const currentPayment = singleSelectedBooking
     && preparedPayment
     && preparedPayment.datChoId === singleSelectedBooking.datChoId
@@ -194,6 +212,10 @@ export default function PaymentPage() {
       );
       return;
     }
+    if (Number.isFinite(holdDeadline) && Date.now() >= holdDeadline) {
+      setActionError('Đơn đã hết thời hạn giữ chỗ. Vui lòng đặt vé lại.');
+      return;
+    }
 
     const target = selectedBookings[0];
     const requestId = ++paymentRequest.current;
@@ -285,6 +307,9 @@ export default function PaymentPage() {
                 </span>
                 <span>
                   Mã đặt chỗ <strong className="font-bold">{highlightBooking.maDatCho}</strong> đang chờ thanh toán.
+                  {secondsLeft != null && (holdExpired
+                    ? ' Đã hết thời hạn tạo giao dịch mới.'
+                    : <> Còn <span className="font-semibold tabular-nums">{minutesText}:{secondsText}</span> để tạo giao dịch.</>)}
                 </span>
               </div>
             )}
@@ -573,7 +598,7 @@ export default function PaymentPage() {
 
                   <button
                     type="button"
-                    disabled={processing || selectedBookings.length === 0}
+                    disabled={processing || selectedBookings.length === 0 || (holdExpired && !currentPayment)}
                     onClick={
                       paymentMethod === 'PAYPAL' && paypalPrepared
                         ? handleOpenPayPal

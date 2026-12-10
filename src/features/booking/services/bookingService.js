@@ -36,6 +36,14 @@ export const bookingService = {
     return res?.data;
   },
 
+  async createRoundTrip(chieuDi, hangVeChieuVeId) {
+    const res = await apiClient('/dat-cho/khu-hoi', {
+      method: 'POST',
+      body: JSON.stringify({ chieuDi, hangVeChieuVeId }),
+    });
+    return res?.data;
+  },
+
   /**
    * Lấy danh sách gói hành lý bổ sung (hiện tại hành lý xách tay và ký gửi đã tính trong hạng vé)
    * @returns {Promise<Array>} Danh sách BaggageOption rỗng
