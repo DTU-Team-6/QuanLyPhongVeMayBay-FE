@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import PassengerForm from '../components/PassengerForm';
 import TripSummaryCard from '../components/TripSummaryCard';
 import PaymentSummaryCard from '../components/PaymentSummaryCard';
-import bookingService from '../services/bookingService';
+import bookingService, { newRoundTripRequestId } from '../services/bookingService';
 import { ApiError } from '../../../services/apiClient';
 
 /**
@@ -59,8 +59,9 @@ function BookingStepper({ currentStep }) {
  * Nhận state từ location.state: { chuyenDi, chuyenVe, soNguoiLon, soTreEm, soEmBe, loaiVe, tongTien }
  */
 export default function PassengerInfoPage() {
-  const { state } = useLocation();
+  const { state, key: locationKey } = useLocation();
   const navigate = useNavigate();
+  const roundTripRequest = useRef(null);
 
   const chuyenDi = state?.chuyenDi || null;
   const chuyenVe = state?.chuyenVe || null;
@@ -228,8 +229,11 @@ export default function PassengerInfoPage() {
 
     try {
       const request = buildBookingRequest(chuyenDi.hangVeId);
+      if (loaiVe === 'roundTrip' && roundTripRequest.current?.locationKey !== locationKey) {
+        roundTripRequest.current = { locationKey, id: state?.maYeuCau ?? newRoundTripRequestId() };
+      }
       const { bookingDi, bookingVe } = loaiVe === 'roundTrip'
-        ? await bookingService.createRoundTrip(request, chuyenVe.hangVeId)
+        ? await bookingService.createRoundTrip(request, chuyenVe.hangVeId, roundTripRequest.current.id)
         : { bookingDi: await bookingService.createBooking(request), bookingVe: null };
 
       navigate('/dat-ve/thanh-toan', {

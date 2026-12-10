@@ -1,5 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { formatCurrency } from '../../../utils/formatters';
+import { newRoundTripRequestId } from '../../booking/services/bookingService';
+import { isValidRoundTripTime } from '../roundTrip';
 
 /**
  * Bar cố định dưới cùng hiển thị khi đã chọn đủ chuyến bay
@@ -25,7 +27,7 @@ export default function SelectedFlightBar({
 
   const canProceed =
     loaiVe === 'roundTrip'
-      ? !!selectedFlights?.di && !!selectedFlights?.ve
+      ? isValidRoundTripTime(selectedFlights?.di, selectedFlights?.ve)
       : !!selectedFlights?.di;
 
   if (!canProceed) return null;
@@ -40,6 +42,7 @@ export default function SelectedFlightBar({
         soEmBe,
         loaiVe,
         tongTien,
+        ...(loaiVe === 'roundTrip' && { maYeuCau: newRoundTripRequestId() }),
       },
     });
   };

@@ -27,7 +27,7 @@ export default function PaymentPage() {
   const [actionError, setActionError] = useState(null);
   const [actionNotice, setActionNotice] = useState(null);
   const [processing, setProcessing] = useState(false);
-  const [now, setNow] = useState(Date.now);
+  const [now, setNow] = useState(() => performance.now());
   // Khi khác null: đang mở hộp thoại xác nhận hủy cho danh sách đơn này.
   const [cancelCandidates, setCancelCandidates] = useState(null);
 
@@ -49,7 +49,8 @@ export default function PaymentPage() {
     setSelectedIds([]);
     try {
       const pageRes = await paymentService.getPendingBookings({ page: 0, size: 50 });
-      const list = Array.isArray(pageRes?.content) ? pageRes.content : [];
+      const observedAt = performance.now();
+      const list = Array.isArray(pageRes?.content) ? pageRes.content.map((item) => ({ ...item, observedAt })) : [];
       if (requestId !== bookingRequest.current) return;
       setPendingList(list);
 
@@ -66,6 +67,7 @@ export default function PaymentPage() {
           if (!requested || String(requested.datChoId) !== String(preferredId)) {
             throw new Error('Máy chủ không trả về đúng đơn đã chọn.');
           }
+          requested = { ...requested, observedAt: performance.now() };
           setPendingList([requested, ...list]);
         }
         setSelectedIds([requested.datChoId]);
@@ -96,7 +98,9 @@ export default function PaymentPage() {
 
   // Chỉ lấy giaTien từ BE khi chọn đúng 1 đơn (BE thanh toán theo từng datChoId, không tự cộng ở FE)
   const singleSelectedBooking = selectedBookings.length === 1 ? selectedBookings[0] : null;
-  const holdDeadline = Date.parse(singleSelectedBooking?.hetHanGiuCho);
+  // Tính thời gian còn lại ở máy chủ, rồi đếm theo thời gian đã trôi qua trong trang.
+  const holdAtReceipt = Date.parse(singleSelectedBooking?.hetHanGiuCho) - Date.parse(singleSelectedBooking?.thoiDiemMayChu);
+  const holdDeadline = singleSelectedBooking?.observedAt + holdAtReceipt;
   const secondsLeft = Number.isFinite(holdDeadline) ? Math.max(0, Math.ceil((holdDeadline - now) / 1000)) : null;
   const holdExpired = secondsLeft === 0;
   const minutesText = String(Math.floor((secondsLeft ?? 0) / 60)).padStart(2, '0');
@@ -104,9 +108,9 @@ export default function PaymentPage() {
 
   useEffect(() => {
     if (!Number.isFinite(holdDeadline)) return;
-    setNow(Date.now());
+    setNow(performance.now());
     const timer = window.setInterval(() => {
-      const current = Date.now();
+      const current = performance.now();
       setNow(current);
       if (current >= holdDeadline) window.clearInterval(timer);
     }, 1000);
@@ -212,7 +216,7 @@ export default function PaymentPage() {
       );
       return;
     }
-    if (Number.isFinite(holdDeadline) && Date.now() >= holdDeadline) {
+    if (Number.isFinite(holdDeadline) && performance.now() >= holdDeadline) {
       setActionError('Đơn đã hết thời hạn giữ chỗ. Vui lòng đặt vé lại.');
       return;
     }

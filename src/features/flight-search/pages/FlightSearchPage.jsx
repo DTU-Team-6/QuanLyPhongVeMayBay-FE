@@ -9,6 +9,7 @@ import SelectedFlightBar from '../components/SelectedFlightBar';
 import FlightDetailModal from '../components/FlightDetailModal';
 import flightSearchService from '../services/flightSearchService';
 import { formatCurrency } from '../../../utils/formatters';
+import { isValidRoundTripTime } from '../roundTrip';
 
 /**
  * Trang danh sách chuyến bay – 6.4.6
@@ -222,8 +223,10 @@ export default function FlightSearchPage() {
   );
 
   const danhSachVeFiltered = useMemo(
-    () => sortFlights(filterByAirline(danhSachVe)),
-    [danhSachVe, sortFlights, filterByAirline]
+    () => sortFlights(filterByAirline(chuyenDaChon.di
+      ? danhSachVe.filter((flight) => isValidRoundTripTime(chuyenDaChon.di, flight))
+      : danhSachVe)),
+    [chuyenDaChon.di, danhSachVe, sortFlights, filterByAirline]
   );
 
   const giaThapNhatDi = useMemo(
@@ -290,31 +293,19 @@ export default function FlightSearchPage() {
     navigate(`/chuyen-bay?${next.toString()}`);
   };
 
-  // ---- Xử lý chọn chuyến (so sánh theo hangVeId) ----
-  const handleSelectFlight = (flight, context) => {
-    setChuyenDaChon((prev) => {
-      const currentId = prev[context]?.hangVeId ?? prev[context]?.chuyenBayId;
-      const nextId = flight.hangVeId ?? flight.chuyenBayId;
-      const isUnselecting = currentId === nextId;
-      const nextSelection = {
-        ...prev,
-        [context]: isUnselecting ? null : flight,
-      };
+  const handleSelectFlight = (flight, context, toggle = true) => {
+    const current = chuyenDaChon[context];
+    const isUnselecting = toggle && (current?.hangVeId ?? current?.chuyenBayId) === (flight.hangVeId ?? flight.chuyenBayId);
+    const next = { ...chuyenDaChon, [context]: isUnselecting ? null : flight };
 
-      if (!isUnselecting && loaiVe === 'roundTrip') {
-        if (context === 'di') {
-          // Khách chọn vé 1 xong -> Tự động chuyển sang ngày khách đã chọn để chọn vé 2
-          setCurrentLeg('ve');
-          window.scrollTo({ top: 120, behavior: 'smooth' });
-        } else if (context === 've' && !prev.di) {
-          // Nếu khách chưa chọn vé 1 mà chọn vé 2 trước -> chuyển về vé 1
-          setCurrentLeg('di');
-          window.scrollTo({ top: 120, behavior: 'smooth' });
-        }
-      }
-
-      return nextSelection;
-    });
+    if (loaiVe === 'roundTrip' && next.di && next.ve && !isValidRoundTripTime(next.di, next.ve)) {
+      next.ve = null;
+    }
+    setChuyenDaChon(next);
+    if (!isUnselecting && loaiVe === 'roundTrip' && (context === 'di' || !next.di)) {
+      setCurrentLeg(context === 'di' ? 've' : 'di');
+      window.scrollTo({ top: 120, behavior: 'smooth' });
+    }
   };
 
   // ---- Xử lý modal ----
@@ -324,19 +315,7 @@ export default function FlightSearchPage() {
   };
 
   const handleModalConfirm = (flight) => {
-    setChuyenDaChon((prev) => {
-      const nextSelection = { ...prev, [modalContext]: flight };
-      if (loaiVe === 'roundTrip') {
-        if (modalContext === 'di') {
-          setCurrentLeg('ve');
-          window.scrollTo({ top: 120, behavior: 'smooth' });
-        } else if (modalContext === 've' && !prev.di) {
-          setCurrentLeg('di');
-          window.scrollTo({ top: 120, behavior: 'smooth' });
-        }
-      }
-      return nextSelection;
-    });
+    handleSelectFlight(flight, modalContext, false);
     setModalFlight(null);
   };
 

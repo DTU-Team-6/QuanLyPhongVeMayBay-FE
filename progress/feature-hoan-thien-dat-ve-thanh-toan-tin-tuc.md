@@ -84,3 +84,8 @@
 
 - Thêm mục Đối soát để nhân viên và quản trị viên xem ca. Quản trị viên ghi nhận kết quả có mã xác nhận từ cổng. Trang kết quả thanh toán hiển thị trạng thái đã hoàn tiền.
 - Kiểm tra trên trình duyệt với API mô phỏng xác nhận quản trị viên đóng được ca và nhân viên xem danh sách.
+
+### Thử lại khứ hồi và đồng hồ thanh toán
+
+- Lưu UUID của lượt đặt trong lịch sử điều hướng để dùng lại khi thử sau lỗi mạng hoặc khi tải lại form. Lọc chuyến về khởi hành trước khi chiều đi hạ cánh.
+- Hiển thị thời gian còn lại theo mốc máy chủ và thời gian trôi qua trong trang. Kiểm tra trình duyệt với API mô phỏng đã qua luồng mất phản hồi, lọc chuyến về và lệch giờ máy khách.
