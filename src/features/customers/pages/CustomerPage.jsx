@@ -5,7 +5,8 @@ import plusIcon from '../../../assets/employees/plus.svg';
 import searchIcon from '../../../assets/employees/search.svg';
 import searchButtonIcon from '../../../assets/employees/searchButton.svg';
 import customerService from '../customerService';
-import { buildCustomerPayload } from '../customerForm';
+import { buildCustomerPayload, validateCustomerBirthDate, validateCustomerField } from '../customerForm';
+import { adultDateLimit } from '../../auth/authValidation';
 
 const PAGE_SIZE = 8;
 
@@ -19,11 +20,40 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
   const isEditing = mode === 'edit';
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState(() => {
+    const birthError = isEditing && validateCustomerBirthDate(customer?.ngaySinh);
+    return birthError ? { ngaySinh: birthError } : {};
+  });
+
+  function updateFieldError(event) {
+    const field = event.target;
+    if (!field.name) return;
+    setFieldErrors((previous) => {
+      if (!previous[field.name] && field.name !== 'ngaySinh') return previous;
+      const next = { ...previous };
+      const message = validateCustomerField(field);
+      if (message) next[field.name] = message;
+      else delete next[field.name];
+      return next;
+    });
+  }
 
   async function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (saving || !form.reportValidity()) return;
+    if (saving) return;
+    const fields = ['hoTen', 'gioiTinh', 'email', 'soDienThoai', 'cmndPassport', 'ngaySinh'];
+    const errors = {};
+    for (const name of fields) {
+      const message = validateCustomerField(form.elements.namedItem(name));
+      if (message) errors[name] = message;
+    }
+    setFieldErrors(errors);
+    const firstInvalid = fields.find((name) => errors[name]);
+    if (firstInvalid) {
+      form.elements.namedItem(firstInvalid).focus();
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -69,7 +99,7 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
           </button>
         </header>
 
-        <form onSubmit={submit}>
+        <form noValidate onSubmit={submit} onChange={updateFieldError}>
           <div className="max-h-[min(70vh,520px)] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-xs font-semibold text-[#33435e]">
@@ -79,9 +109,12 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                   name="hoTen"
                   defaultValue={customer?.hoTen || ''}
                   maxLength={100}
+                  aria-invalid={Boolean(fieldErrors.hoTen)}
+                  aria-describedby={fieldErrors.hoTen ? 'customer-name-error' : undefined}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
                   placeholder="Nhập họ và tên"
                 />
+                {fieldErrors.hoTen && <span id="customer-name-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.hoTen}</span>}
               </label>
               <label className="block text-xs font-semibold text-[#33435e]">
                 Giới tính
@@ -89,6 +122,8 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                   name="gioiTinh"
                   required
                   defaultValue={customer ? customer.gioiTinh || '' : 'Nu'}
+                  aria-invalid={Boolean(fieldErrors.gioiTinh)}
+                  aria-describedby={fieldErrors.gioiTinh ? 'customer-gender-error' : undefined}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] bg-white px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7]"
                 >
                   <option value="" disabled>Chọn giới tính</option>
@@ -96,6 +131,7 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                   <option value="Nam">Nam</option>
                   <option value="Khac">Khác</option>
                 </select>
+                {fieldErrors.gioiTinh && <span id="customer-gender-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.gioiTinh}</span>}
               </label>
               <label className="block text-xs font-semibold text-[#33435e]">
                 Email *
@@ -105,9 +141,12 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                   name="email"
                   defaultValue={customer?.email || ''}
                   maxLength={100}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'customer-email-error' : undefined}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
                   placeholder="email@example.com"
                 />
+                {fieldErrors.email && <span id="customer-email-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.email}</span>}
               </label>
               <label className="block text-xs font-semibold text-[#33435e]">
                 Số điện thoại
@@ -118,9 +157,12 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                   maxLength={20}
                   pattern="\+?[0-9 ]{8,20}"
                   title="Số điện thoại gồm 8–20 chữ số, khoảng trắng và có thể bắt đầu bằng dấu +"
+                  aria-invalid={Boolean(fieldErrors.soDienThoai)}
+                  aria-describedby={fieldErrors.soDienThoai ? 'customer-phone-error' : undefined}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
                   placeholder="Nhập số điện thoại"
                 />
+                {fieldErrors.soDienThoai && <span id="customer-phone-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.soDienThoai}</span>}
               </label>
               <label className="block text-xs font-semibold text-[#33435e]">
                 CMND-Passport
@@ -128,18 +170,26 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                   name="cmndPassport"
                   defaultValue={customer?.cmndPassport || ''}
                   maxLength={20}
+                  aria-invalid={Boolean(fieldErrors.cmndPassport)}
+                  aria-describedby={fieldErrors.cmndPassport ? 'customer-document-error' : undefined}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
                   placeholder="Nhập số giấy tờ"
                 />
+                {fieldErrors.cmndPassport && <span id="customer-document-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.cmndPassport}</span>}
               </label>
               <label className="block text-xs font-semibold text-[#33435e]">
-                Ngày sinh
+                Ngày sinh *
                 <input
                   type="date"
                   name="ngaySinh"
+                  required
+                  max={adultDateLimit()}
                   defaultValue={customer?.ngaySinh || ''}
+                  aria-invalid={Boolean(fieldErrors.ngaySinh)}
+                  aria-describedby={fieldErrors.ngaySinh ? 'customer-birth-error' : undefined}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] bg-white px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7]"
                 />
+                {fieldErrors.ngaySinh && <span id="customer-birth-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.ngaySinh}</span>}
               </label>
             </div>
 
@@ -211,6 +261,7 @@ export default function CustomerPage() {
   const [searchBy, setSearchBy] = useState('EMAIL');
   const [keyword, setKeyword] = useState('');
   const [appliedSearch, setAppliedSearch] = useState({ field: 'EMAIL', term: '' });
+  const [hasSearched, setHasSearched] = useState(false);
   const [page, setPage] = useState(0);
   const [modalMode, setModalMode] = useState(null);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -230,7 +281,14 @@ export default function CustomerPage() {
     setActionError(null);
     setNotice('');
     setLoadingDetail(false);
+    setHasSearched(false);
   }, [canManage, user?.id]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(''), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     if (!canManage) return undefined;
@@ -253,12 +311,14 @@ export default function CustomerPage() {
   function search(event) {
     event.preventDefault();
     setPage(0);
+    setHasSearched(true);
     setAppliedSearch({ field: searchBy, term: keyword.trim() });
   }
 
   function resetSearch() {
     setSearchBy('EMAIL');
     setKeyword('');
+    setHasSearched(false);
     setAppliedSearch({ field: 'EMAIL', term: '' });
     setPage(0);
   }
@@ -345,7 +405,7 @@ export default function CustomerPage() {
         <div>
           <h1 className="text-[24px] font-bold tracking-tight text-[#172137]">Quản lý khách hàng</h1>
           <p className="mt-1 text-sm text-[#667895]">Thông tin liên hệ và giấy tờ của khách hàng trong hệ thống.</p>
-          {canManage && data && <div className="mt-3"><span className="rounded-full bg-[#e1f4ff] px-2.5 py-1 text-[11px] font-semibold text-[#0874af]">{total} khách hàng phù hợp</span></div>}
+          {canManage && hasSearched && data && <div className="mt-3"><span className="rounded-full bg-[#e1f4ff] px-2.5 py-1 text-[11px] font-semibold text-[#0874af]">{total} khách hàng phù hợp</span></div>}
         </div>
         <button type="button" disabled={!canManage || loadingDetail} onClick={openCreateModal} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0284c7] px-4 text-xs font-semibold text-white hover:bg-[#0369a1] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]">
           <img src={plusIcon} alt="" className="size-4" />
@@ -377,9 +437,11 @@ export default function CustomerPage() {
             <img src={searchIcon} alt="" className="absolute right-3 top-4 size-4" />
           </span>
         </label>
-        <button type="submit" disabled={!canManage} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#0284c7] px-4 text-xs font-semibold text-white hover:bg-[#0369a1] disabled:opacity-50">
-          <img src={searchButtonIcon} alt="" className="size-4" />
-          Tìm
+        <button type="submit" disabled={!canManage} className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#0284c7] px-4 text-xs font-semibold text-white hover:bg-[#0369a1] disabled:opacity-50 md:justify-start">
+          <span className="relative inline-flex items-center gap-2">
+            <img src={searchButtonIcon} alt="" className="absolute right-full mr-2 size-4 md:static md:mr-0" />
+            Tìm
+          </span>
         </button>
         <button type="button" disabled={!canManage} onClick={resetSearch} className="h-9 rounded-lg border border-[#c9d7e7] px-4 text-xs font-semibold text-[#3e506c] hover:bg-[#f2f7fb] disabled:opacity-50">
           Đặt lại
@@ -405,7 +467,9 @@ export default function CustomerPage() {
                 <td className="whitespace-nowrap px-3 py-3">{customer.email}</td>
                 <td className="whitespace-nowrap px-3 py-3">{customer.soDienThoai || '—'}</td>
                 <td className="whitespace-nowrap px-3 py-3">{customer.cmndPassport || '—'}</td>
-                <td className="whitespace-nowrap px-3 py-3">{customer.trangThai === 0 ? 'Ngừng hoạt động' : customer.trangThai === 1 ? 'Hoạt động' : 'Không rõ'}</td>
+                <td className={`whitespace-nowrap px-3 py-3 ${customer.trangThai === 0 ? 'text-red-700' : customer.trangThai === 1 ? 'text-green-700' : ''}`}>
+                  {customer.trangThai === 0 ? 'Ngừng hoạt động' : customer.trangThai === 1 ? 'Hoạt động' : 'Không rõ'}
+                </td>
                 <td className="px-3 py-3">
                   <button type="button" disabled={loadingDetail || customer.trangThai !== 1} onClick={() => openEditModal(customer)} className="font-semibold text-[#0284c7] hover:underline disabled:cursor-not-allowed disabled:opacity-50">
                     Sửa
