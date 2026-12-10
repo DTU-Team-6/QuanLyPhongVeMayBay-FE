@@ -61,3 +61,9 @@
 - Trang kết quả VNPay hiển thị trạng thái chờ IPN, tự kiểm tra lại trong thời gian ngắn và có nút kiểm tra thủ công.
 - Dashboard hiển thị mục không tải được và cho thử lại. Số 0 chỉ hiển thị khi API trả về giá trị 0.
 - `npm run build` thành công, `npm test` đạt 34/34. Kiểm tra trình duyệt với API mô phỏng đạt cả ba luồng trên.
+
+### Rà lại luồng thanh toán và hủy đơn
+
+- Trang kết quả hiển thị đúng PayPal hoặc VNPay và kiểm tra lại khi cổng đang xử lý. Khoản cần đối soát được hiển thị riêng và không có nút thanh toán lại.
+- Hủy nhiều đơn cập nhật các đơn đã hủy ngay và giữ những đơn lỗi trong hộp thoại. Luồng VNPay mở cổng trực tiếp từ link do BE trả về.
+- Bốn kịch bản trên trình duyệt với API mô phỏng đã đạt.

@@ -42,7 +42,7 @@ export default function PaymentResultPage({ isCancelled = false }) {
         if (!response?.trangThai) throw new Error('Máy chủ chưa trả về trạng thái giao dịch.');
         setError(null);
         setResult(response);
-        if (isVnPay && response.trangThai === 'CHO_XU_LY' && pollsLeft > 0) {
+        if (response.trangThai === 'CHO_XU_LY' && pollsLeft > 0) {
           pollTimer = window.setTimeout(() => verify(requestResult(), pollsLeft - 1), 2000);
         }
       } catch (err) {
@@ -67,7 +67,8 @@ export default function PaymentResultPage({ isCancelled = false }) {
     };
   }, [isCancelled, query, refreshCount]);
 
-  const isSuccess = !isCancelled && result?.trangThai === 'THANH_CONG';
+  const needsReview = result?.canDoiSoat === true;
+  const isSuccess = !isCancelled && result?.trangThai === 'THANH_CONG' && !needsReview;
   const isPending = result?.trangThai === 'CHO_XU_LY';
 
   return (
@@ -127,14 +128,16 @@ export default function PaymentResultPage({ isCancelled = false }) {
               <div
                 className={`size-14 mx-auto rounded-full flex items-center justify-center text-2xl font-bold mb-3 ${
                   isSuccess ? 'bg-green-100 text-green-600'
-                    : isPending ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-600'
+                    : isPending || needsReview ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-600'
                 }`}
               >
-                {isSuccess ? '✓' : isPending ? '…' : '✕'}
+                {isSuccess ? '✓' : isPending || needsReview ? '…' : '✕'}
               </div>
               <h1 className="text-[20px] font-bold text-[#0f172a]">
                 {isSuccess ? 'Thanh toán thành công'
-                  : isPending ? 'Đang chờ VNPay xác nhận' : 'Thanh toán không thành công'}
+                  : isPending ? `Đang chờ ${result.phuongThuc === 'PAYPAL' ? 'PayPal' : 'VNPay'} xác nhận`
+                    : needsReview ? 'Giao dịch đang được đối soát'
+                    : 'Thanh toán không thành công'}
               </h1>
               <p role="status" className="text-[13px] text-[#64748b] mt-1">{error || result?.thongBao}</p>
             </div>
@@ -176,7 +179,7 @@ export default function PaymentResultPage({ isCancelled = false }) {
                   Kiểm tra lại
                 </button>
               )}
-              {!isSuccess && !isPending && (
+              {!isSuccess && !isPending && !needsReview && (
                 <Link
                   to="/tai-khoan/thanh-toan"
                   className="px-5 py-2.5 border border-[#0284c7] text-[#0284c7] text-[13px] font-semibold rounded-[8px] hover:bg-[#f0f9ff]"
