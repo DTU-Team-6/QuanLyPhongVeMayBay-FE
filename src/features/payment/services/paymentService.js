@@ -47,6 +47,11 @@ export const paymentService = {
     });
   },
 
+  async getPendingBooking(datChoId) {
+    const res = await apiClient(`/thanh-toan/dat-cho/${encodeURIComponent(datChoId)}`);
+    return res?.data;
+  },
+
   /**
    * Khởi tạo URL thanh toán VNPay hoặc PayPal theo hợp đồng CreatePaymentUrlRequest
    * @param {Object} payload

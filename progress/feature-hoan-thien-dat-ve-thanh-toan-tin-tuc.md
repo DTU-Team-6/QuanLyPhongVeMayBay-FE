@@ -67,3 +67,9 @@
 - Trang kết quả hiển thị đúng PayPal hoặc VNPay và kiểm tra lại khi cổng đang xử lý. Khoản cần đối soát được hiển thị riêng và không có nút thanh toán lại.
 - Hủy nhiều đơn cập nhật các đơn đã hủy ngay và giữ những đơn lỗi trong hộp thoại. Luồng VNPay mở cổng trực tiếp từ link do BE trả về.
 - Bốn kịch bản trên trình duyệt với API mô phỏng đã đạt.
+
+### Mở thanh toán từ lịch sử
+
+- Nếu đơn được chọn nằm ngoài trang đầu, tải theo đúng ID. Nếu đơn không còn khả dụng, bỏ chọn và hiển thị lý do.
+- Giao dịch cần đối soát có nhãn riêng và hiển thị số tiền dự kiến.
+- `npm run build` và 34/34 test đạt. Ba kịch bản trên trình duyệt mô phỏng cũng đạt, gồm tìm đúng đơn, đơn không khả dụng và giao dịch chờ đối soát.

@@ -42,7 +42,7 @@ export default function PaymentResultPage({ isCancelled = false }) {
         if (!response?.trangThai) throw new Error('Máy chủ chưa trả về trạng thái giao dịch.');
         setError(null);
         setResult(response);
-        if (response.trangThai === 'CHO_XU_LY' && pollsLeft > 0) {
+        if (response.trangThai === 'CHO_XU_LY' && !response.canDoiSoat && pollsLeft > 0) {
           pollTimer = window.setTimeout(() => verify(requestResult(), pollsLeft - 1), 2000);
         }
       } catch (err) {
@@ -135,8 +135,8 @@ export default function PaymentResultPage({ isCancelled = false }) {
               </div>
               <h1 className="text-[20px] font-bold text-[#0f172a]">
                 {isSuccess ? 'Thanh toán thành công'
-                  : isPending ? `Đang chờ ${result.phuongThuc === 'PAYPAL' ? 'PayPal' : 'VNPay'} xác nhận`
-                    : needsReview ? 'Giao dịch đang được đối soát'
+                  : needsReview ? 'Giao dịch đang được đối soát'
+                    : isPending ? `Đang chờ ${result.phuongThuc === 'PAYPAL' ? 'PayPal' : 'VNPay'} xác nhận`
                     : 'Thanh toán không thành công'}
               </h1>
               <p role="status" className="text-[13px] text-[#64748b] mt-1">{error || result?.thongBao}</p>
@@ -158,7 +158,7 @@ export default function PaymentResultPage({ isCancelled = false }) {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#64748b]">Số tiền</span>
+                <span className="text-[#64748b]">{needsReview ? 'Số tiền dự kiến' : 'Số tiền'}</span>
                 <span className="font-bold text-[#f97316]">{formatCurrency(result?.soTien)}</span>
               </div>
             </div>

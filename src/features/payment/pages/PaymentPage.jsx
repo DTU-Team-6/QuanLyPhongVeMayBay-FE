@@ -32,43 +32,59 @@ export default function PaymentPage() {
 
   const [preparedPayment, setPreparedPayment] = useState(null);
   const paymentRequest = useRef(0);
+  const bookingRequest = useRef(0);
+  const preferredId = state?.preselectDatChoId ?? state?.bookingDi?.id ?? state?.bookingVe?.id ?? null;
   const invalidatePreparedPayment = useCallback(() => {
     paymentRequest.current += 1;
     setPreparedPayment(null);
   }, []);
 
   const loadPendingBookings = useCallback(async () => {
+    const requestId = ++bookingRequest.current;
     invalidatePreparedPayment();
     setLoading(true);
     setError(null);
+    setActionError(null);
+    setSelectedIds([]);
     try {
       const pageRes = await paymentService.getPendingBookings({ page: 0, size: 50 });
       const list = Array.isArray(pageRes?.content) ? pageRes.content : [];
+      if (requestId !== bookingRequest.current) return;
       setPendingList(list);
 
-      // Tự động chọn đơn vừa đặt từ PassengerInfoPage hoặc từ Lịch sử giao dịch
-      const preferredIds = [];
-      if (state?.bookingDi?.id) preferredIds.push(state.bookingDi.id);
-      if (state?.bookingVe?.id) preferredIds.push(state.bookingVe.id);
-      if (state?.preselectDatChoId) preferredIds.push(state.preselectDatChoId);
+      if (preferredId == null) {
+        if (list.length > 0) setSelectedIds([list[0].datChoId]);
+        return;
+      }
 
-      const validPreferred = preferredIds.filter((id) => list.some((item) => item.datChoId === id));
-      if (validPreferred.length > 0) {
-        setSelectedIds([validPreferred[0]]);
-      } else if (list.length > 0) {
-        setSelectedIds([list[0].datChoId]);
-      } else {
-        setSelectedIds([]);
+      try {
+        let requested = list.find((item) => String(item.datChoId) === String(preferredId));
+        if (!requested) {
+          requested = await paymentService.getPendingBooking(preferredId);
+          if (requestId !== bookingRequest.current) return;
+          if (!requested || String(requested.datChoId) !== String(preferredId)) {
+            throw new Error('Máy chủ không trả về đúng đơn đã chọn.');
+          }
+          setPendingList([requested, ...list]);
+        }
+        setSelectedIds([requested.datChoId]);
+      } catch (err) {
+        if (requestId === bookingRequest.current) {
+          setActionError(err?.message || 'Không tải được đơn bạn đã chọn. Vui lòng thử lại từ lịch sử giao dịch.');
+        }
       }
     } catch (err) {
-      setError(err);
+      if (requestId === bookingRequest.current) setError(err);
     } finally {
-      setLoading(false);
+      if (requestId === bookingRequest.current) setLoading(false);
     }
-  }, [state, invalidatePreparedPayment]);
+  }, [preferredId, invalidatePreparedPayment]);
 
   useEffect(() => {
     loadPendingBookings();
+    return () => {
+      bookingRequest.current += 1;
+    };
   }, [loadPendingBookings]);
 
   // Danh sách các đơn đang được tick
@@ -230,7 +246,7 @@ export default function PaymentPage() {
     window.location.href = vnpayPrepared.paymentUrl;
   };
 
-  const highlightBooking = singleSelectedBooking || pendingList[0] || null;
+  const highlightBooking = singleSelectedBooking;
 
   return (
     <div className="w-full bg-[#f8fafc] min-h-[calc(100vh-72px)] py-6 px-4 lg:px-8">
