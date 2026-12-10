@@ -1,3 +1,5 @@
+export const MIN_DATE_OF_BIRTH = '1900-01-01';
+
 function parseLocalDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return null;
   const [year, month, day] = value.split('-').map(Number);
@@ -41,7 +43,9 @@ export function validateRegistration(values, today = new Date()) {
   if (values.confirmPassword !== values.password) {
     errors.confirmPassword = 'Mật khẩu xác nhận chưa khớp.';
   }
-  if (!isAdult(values.dateOfBirth, today)) {
+  if (parseLocalDate(values.dateOfBirth) && values.dateOfBirth < MIN_DATE_OF_BIRTH) {
+    errors.dateOfBirth = 'Ngày sinh không được trước 01/01/1900.';
+  } else if (!isAdult(values.dateOfBirth, today)) {
     errors.dateOfBirth = 'Chủ tài khoản phải đủ 18 tuổi.';
   }
   if (!/^\+?[0-9 ]{8,20}$/.test((values.phone || '').trim())) {

@@ -38,7 +38,7 @@ function EyeIcon({ visible }) {
   );
 }
 
-function AuthField({ label, type, name, autoComplete, visible, onToggle, onChange, icon, placeholder }) {
+function AuthField({ label, type, name, autoComplete, defaultValue, visible, onToggle, onChange, icon, placeholder }) {
   const inputType = type === 'password' && visible ? 'text' : type;
 
   return (
@@ -50,6 +50,7 @@ function AuthField({ label, type, name, autoComplete, visible, onToggle, onChang
           type={inputType}
           name={name}
           autoComplete={autoComplete}
+          defaultValue={defaultValue}
           onChange={onChange}
           className="h-[42px] w-full rounded-[8px] border border-[#cbd5e1] bg-white px-3 pr-10 text-sm text-[#0f172a] outline-none transition placeholder:text-[#94a3b8] focus:border-2 focus:border-[#0284c7]"
           placeholder={placeholder || (type === 'email' ? 'name@example.com' : 'Nhập mật khẩu')}
@@ -77,6 +78,7 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [registeredEmail] = useState(() => location.state?.email || '');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [notice, setNotice] = useState(location.state?.message || '');
   const [errorMessage, setErrorMessage] = useState('');
@@ -170,6 +172,7 @@ export default function LoginPage() {
               type="email"
               name="email"
               autoComplete="email"
+              defaultValue={registeredEmail}
               placeholder="minhanh.nguyen@email.com"
               icon={<MailIcon />}
               onChange={() => setErrorMessage('')}
