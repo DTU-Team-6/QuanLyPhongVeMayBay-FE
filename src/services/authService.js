@@ -107,11 +107,19 @@ export const authService = {
     });
   },
 
-  async resetPassword(token, newPassword) {
+  async verifyResetCode(email, code) {
+    await ensureCsrfToken();
+    return apiClient('/auth/verify-reset-code', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    });
+  },
+
+  async resetPassword(email, newPassword) {
     await ensureCsrfToken();
     return apiClient('/auth/reset-password', {
       method: 'POST',
-      body: JSON.stringify({ token, newPassword }),
+      body: JSON.stringify({ email, newPassword }),
     });
   },
 

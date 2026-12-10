@@ -6,7 +6,7 @@ import { getCookie } from '../utils/csrf';
  */
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 const API_PREFIX = '/api/v1';
-const AUTH_ENDPOINTS = new Set(['/auth/csrf', '/auth/login', '/auth/register', '/auth/logout', '/auth/refresh', '/auth/forgot-password', '/auth/reset-password']);
+const AUTH_ENDPOINTS = new Set(['/auth/csrf', '/auth/login', '/auth/register', '/auth/logout', '/auth/refresh', '/auth/forgot-password', '/auth/verify-reset-code', '/auth/reset-password']);
 let refreshInFlight = null;
 
 /**
@@ -30,7 +30,7 @@ export class ApiError extends Error {
  */
 export async function apiClient(endpoint, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
-  if (method === 'POST' && ['/auth/login', '/auth/logout'].includes(endpoint)) {
+  if (method === 'POST' && ['/auth/login', '/auth/logout', '/auth/forgot-password', '/auth/verify-reset-code', '/auth/reset-password'].includes(endpoint)) {
     return withSessionLock(() => request(endpoint, options, false));
   }
   return request(endpoint, options, false);

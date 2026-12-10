@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import AccountPageLayout from '../components/AccountPageLayout';
 import authService from '../../../services/authService';
 
@@ -48,10 +48,11 @@ function PasswordField({ label, name, value, onChange, error, disabled }) {
 }
 
 export default function ChangePasswordPage({ inAdminShell = false }) {
+  const location = useLocation();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(() => location.state?.message || '');
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const passwordConditions = [
