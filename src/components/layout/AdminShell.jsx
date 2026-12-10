@@ -88,6 +88,12 @@ export default function AdminShell({ user: propUser, activeKey = 'news', childre
       icon: <img src={chartIcon} alt="" className="size-[18px] shrink-0" />,
     },
     {
+      key: 'reconciliation',
+      to: '/quan-ly/doi-soat',
+      label: 'Đối soát thanh toán',
+      icon: <img src={chartIcon} alt="" className="size-[18px] shrink-0" />,
+    },
+    {
       key: 'news',
       to: '/quan-ly-tin-tuc',
       label: 'Quản lý tin tức',
@@ -103,7 +109,7 @@ export default function AdminShell({ user: propUser, activeKey = 'news', childre
     },
   ];
 
-  // Nhân viên phòng vé không xem Quản lý nhân viên và Chat Admin; Admin luôn thấy đủ 6 mục quản trị.
+  // Nhân viên phòng vé không xem Quản lý nhân viên và Chat Admin.
   const navItems = isStaff
     ? adminNavItems.filter((item) => item.key !== 'employees' && item.key !== 'chat')
     : adminNavItems;

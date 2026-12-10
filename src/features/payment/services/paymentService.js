@@ -107,6 +107,19 @@ export const paymentService = {
     });
     return res?.data;
   },
+
+  async getReconciliationQueue(page = 0) {
+    const res = await apiClient(`/thanh-toan/can-doi-soat?page=${page}&size=20`);
+    return res?.data;
+  },
+
+  async closeReconciliation(maGiaoDich, result) {
+    const res = await apiClient(`/thanh-toan/can-doi-soat/${encodeURIComponent(maGiaoDich)}/dong`, {
+      method: 'POST',
+      body: JSON.stringify(result),
+    });
+    return res?.data;
+  },
 };
 
 export default paymentService;

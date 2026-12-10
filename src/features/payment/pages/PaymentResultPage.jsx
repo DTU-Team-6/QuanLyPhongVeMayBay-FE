@@ -70,6 +70,7 @@ export default function PaymentResultPage({ isCancelled = false }) {
   const needsReview = result?.canDoiSoat === true;
   const isSuccess = !isCancelled && result?.trangThai === 'THANH_CONG' && !needsReview;
   const isPending = result?.trangThai === 'CHO_XU_LY';
+  const isRefunded = result?.trangThai === 'DA_HOAN_TIEN';
 
   return (
     <div className="w-full bg-[#f8fafc] min-h-[calc(100vh-72px)] py-12 px-4">
@@ -128,16 +129,18 @@ export default function PaymentResultPage({ isCancelled = false }) {
               <div
                 className={`size-14 mx-auto rounded-full flex items-center justify-center text-2xl font-bold mb-3 ${
                   isSuccess ? 'bg-green-100 text-green-600'
-                    : isPending || needsReview ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-600'
+                    : isRefunded ? 'bg-sky-100 text-sky-700'
+                      : isPending || needsReview ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-600'
                 }`}
               >
-                {isSuccess ? '✓' : isPending || needsReview ? '…' : '✕'}
+                {isSuccess || isRefunded ? '✓' : isPending || needsReview ? '…' : '✕'}
               </div>
               <h1 className="text-[20px] font-bold text-[#0f172a]">
                 {isSuccess ? 'Thanh toán thành công'
                   : needsReview ? 'Giao dịch đang được đối soát'
-                    : isPending ? `Đang chờ ${result.phuongThuc === 'PAYPAL' ? 'PayPal' : 'VNPay'} xác nhận`
-                    : 'Thanh toán không thành công'}
+                    : isRefunded ? 'Đã ghi nhận hoàn tiền'
+                      : isPending ? `Đang chờ ${result.phuongThuc === 'PAYPAL' ? 'PayPal' : 'VNPay'} xác nhận`
+                        : 'Thanh toán không thành công'}
               </h1>
               <p role="status" className="text-[13px] text-[#64748b] mt-1">{error || result?.thongBao}</p>
             </div>
@@ -179,7 +182,7 @@ export default function PaymentResultPage({ isCancelled = false }) {
                   Kiểm tra lại
                 </button>
               )}
-              {!isSuccess && !isPending && !needsReview && (
+              {!isSuccess && !isPending && !needsReview && !isRefunded && (
                 <Link
                   to="/tai-khoan/thanh-toan"
                   className="px-5 py-2.5 border border-[#0284c7] text-[#0284c7] text-[13px] font-semibold rounded-[8px] hover:bg-[#f0f9ff]"

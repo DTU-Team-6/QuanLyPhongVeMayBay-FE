@@ -13,6 +13,7 @@ import PassengerInfoPage from '../features/booking/pages/PassengerInfoPage';
 import PaymentPage from '../features/payment/pages/PaymentPage';
 import PaymentResultPage from '../features/payment/pages/PaymentResultPage';
 import TransactionHistoryPage from '../features/payment/pages/TransactionHistoryPage';
+import ReconciliationPage from '../features/payment/pages/ReconciliationPage';
 import AdminNewsListPage from '../features/news/pages/AdminNewsListPage';
 import AdminNewsFormPage from '../features/news/pages/AdminNewsFormPage';
 import PublicNewsListPage from '../features/news/pages/PublicNewsListPage';
@@ -29,6 +30,7 @@ export const router = createBrowserRouter([
   { path: '/quan-ly/thong-tin', element: <PersonalInfoPage inAdminShell /> },
   { path: '/quan-ly/doi-mat-khau', element: <ChangePasswordPage inAdminShell /> },
   { path: '/quan-ly/bao-cao', element: <ReportPage inAdminShell /> },
+  { path: '/quan-ly/doi-soat', element: <ReconciliationPage /> },
   { path: '/quan-ly-nhan-vien', element: <EmployeePage /> },
   { path: '/quan-ly-ban-ve', element: <TicketPage /> },
   { path: '/quan-ly-chat', element: <AdminChatPage /> },
