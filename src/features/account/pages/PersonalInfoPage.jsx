@@ -284,7 +284,7 @@ export default function PersonalInfoPage({ inAdminShell = false }) {
         {avatarUploading && <p role="status" className="pt-4 text-[13px] text-[#64748b]">Đang tải ảnh đại diện...</p>}
         {avatarError && <p role="alert" className="pt-4 text-[13px] text-red-600">{avatarError}</p>}
         {avatarNotice && <p role="status" className="pt-4 text-[13px] text-green-700">{avatarNotice}</p>}
-        {(loading || (user && profileLoading)) && <p role="status" className="pt-4 text-[13px] text-[#64748b]">Đang tải hồ sơ...</p>}
+        {(loading || (user && profileLoading && !Object.hasOwn(user, 'diaChi'))) && <p role="status" className="pt-4 text-[13px] text-[#64748b]">Đang tải hồ sơ...</p>}
         {!loading && !user && <p role="status" className="pt-4 text-[13px] text-[#64748b]">Vui lòng đăng nhập để xem và chỉnh sửa hồ sơ.</p>}
         {profileError && <p role="alert" className="pt-4 text-[13px] text-red-600">{profileError} <button type="button" onClick={() => setRetry((value) => value + 1)} className="underline">Thử lại</button></p>}
         {notice && <p role="status" className="pt-4 text-[13px] text-green-700">{notice}</p>}
