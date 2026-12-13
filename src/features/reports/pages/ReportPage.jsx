@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import reportService from '../../../services/reportService';
 import { useAuth } from '../../../context/AuthContext';
 import AdminShell from '../../../components/layout/AdminShell';
@@ -41,9 +41,13 @@ export default function ReportPage({ inAdminShell = false }) {
   // Dữ liệu báo cáo kỳ hiện tại và kỳ đối chiếu trước đó
   const [reportData, setReportData] = useState(null);
   const [previousReportData, setPreviousReportData] = useState(null);
+  const [appliedFilter, setAppliedFilter] = useState(null);
+  const [comparisonError, setComparisonError] = useState(false);
+  const requestVersion = useRef(0);
 
   // Tính khoảng thời gian đối chiếu của kỳ trước
-  const prevPeriod = getPreviousPeriod(filter.startDate, filter.endDate);
+  const displayedFilter = appliedFilter ?? filter;
+  const prevPeriod = getPreviousPeriod(displayedFilter.startDate, displayedFilter.endDate);
 
   const fetchReports = useCallback(async (currentFilter) => {
     const validation = validateReportFilter(currentFilter);
@@ -52,8 +56,13 @@ export default function ReportPage({ inAdminShell = false }) {
       return;
     }
     setFilterErrors({});
+    const requestId = ++requestVersion.current;
     setLoading(true);
     setErrorMessage(null);
+    setComparisonError(false);
+    setAppliedFilter(currentFilter);
+    setReportData(null);
+    setPreviousReportData(null);
 
     try {
       // 1. Gọi API cho kỳ hiện tại
@@ -65,6 +74,7 @@ export default function ReportPage({ inAdminShell = false }) {
         trangThaiDatCho: 'DA_THANH_TOAN',
       });
 
+      if (requestId !== requestVersion.current) return;
       setReportData(currentRes);
 
       // 2. Nếu bật so sánh với kỳ trước, gọi thêm dữ liệu đối chiếu
@@ -79,28 +89,26 @@ export default function ReportPage({ inAdminShell = false }) {
               groupBy: currentFilter.groupBy || 'DAY',
               trangThaiDatCho: 'DA_THANH_TOAN',
             });
-            setPreviousReportData(prevRes);
+            if (requestId === requestVersion.current) setPreviousReportData(prevRes);
           } catch {
-            // Không chặn hiển thị nếu kỳ trước chưa có dữ liệu
-            setPreviousReportData(null);
+            if (requestId === requestVersion.current) setComparisonError(true);
           }
         }
-      } else {
-        setPreviousReportData(null);
       }
     } catch (err) {
-      console.error('Lỗi khi tải dữ liệu báo cáo:', err);
+      if (requestId !== requestVersion.current) return;
       setErrorMessage(
         err.message || 'Không thể tạo báo cáo. Vui lòng kiểm tra kết nối máy chủ backend.'
       );
     } finally {
-      setLoading(false);
+      if (requestId === requestVersion.current) setLoading(false);
     }
   }, []);
 
   // Tự động tải báo cáo lần đầu khi vào trang
   useEffect(() => {
     fetchReports(filter);
+    return () => { requestVersion.current += 1; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleFilterChange = (updates) => {
@@ -126,7 +134,7 @@ export default function ReportPage({ inAdminShell = false }) {
   const handleExportCSV = () => {
     if (!reportData) return;
     const csv = buildReportCSV(reportData);
-    const filename = `bao-cao-${filter.reportType.toLowerCase()}-${filter.startDate}-${filter.endDate}.csv`;
+    const filename = `bao-cao-${displayedFilter.reportType.toLowerCase()}-${displayedFilter.startDate}-${displayedFilter.endDate}.csv`;
     downloadCSV(csv, filename);
   };
 
@@ -140,7 +148,9 @@ export default function ReportPage({ inAdminShell = false }) {
     THEO_THOI_GIAN: 'Doanh thu phòng vé theo thời gian',
   };
 
-  const currentTitle = reportTypeTitles[filter.reportType] || 'Thống kê báo cáo';
+  const currentTitle = reportTypeTitles[displayedFilter.reportType] || 'Thống kê báo cáo';
+  const canCompare = displayedFilter.comparePrevious && Boolean(previousReportData);
+  const compareDetails = canCompare && displayedFilter.reportType !== 'THEO_THOI_GIAN';
 
   const content = (
     <div className={inAdminShell ? 'flex flex-col gap-8' : 'bg-[#f8fafc] min-h-screen py-8 px-4 sm:px-6 lg:px-8'}>
@@ -154,11 +164,6 @@ export default function ReportPage({ inAdminShell = false }) {
             <span>/</span>
             <span className="font-semibold text-[#0f172a]">Thống kê báo cáo</span>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="font-medium text-[#0284c7]">Vân Việt • HCM</span>
-            <span>•</span>
-            <span>Hệ thống hoạt động ổn định</span>
-          </div>
         </div>
 
         {/* Tiêu đề trang & Mốc thời gian đối chiếu */}
@@ -167,8 +172,8 @@ export default function ReportPage({ inAdminShell = false }) {
             {user?.vaiTro === 'ADMIN' ? 'Thống kê báo cáo doanh thu' : 'Thống kê báo cáo'}
           </h1>
           <p className="text-[#64748b] text-[14px]">
-            Kỳ <strong>{filter.startDate}</strong> đến <strong>{filter.endDate}</strong>
-            {filter.comparePrevious && prevPeriod.startDate && (
+            Kỳ <strong>{displayedFilter.startDate}</strong> đến <strong>{displayedFilter.endDate}</strong>
+            {displayedFilter.comparePrevious && prevPeriod.startDate && (
               <>
                 {' '}• Đối chiếu <strong>{prevPeriod.startDate}</strong> đến <strong>{prevPeriod.endDate}</strong>
               </>
@@ -207,6 +212,12 @@ export default function ReportPage({ inAdminShell = false }) {
           </div>
         )}
 
+        {comparisonError && (
+          <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            Chưa tải được số liệu kỳ trước.
+          </p>
+        )}
+
         {/* Trạng thái tải dữ liệu */}
         {loading && (
           <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-12 shadow-xs">
@@ -229,32 +240,32 @@ export default function ReportPage({ inAdminShell = false }) {
         )}
 
         {/* Kết quả báo cáo */}
-        {!loading && reportData && reportData.items && reportData.items.length > 0 && (
+        {!loading && !errorMessage && reportData?.items?.length > 0 && (
           <div className="flex flex-col gap-8">
             {/* 3 Thẻ chỉ số KPI */}
             <ReportSummaryCards
               summary={reportData.summary}
               previousSummary={previousReportData?.summary}
-              compareEnabled={filter.comparePrevious}
+              compareEnabled={canCompare}
             />
 
             {/* Chế độ xem Biểu đồ */}
-            {(filter.displayMode === 'BOTH' || filter.displayMode === 'CHART') && (
+            {(displayedFilter.displayMode === 'BOTH' || displayedFilter.displayMode === 'CHART') && (
               <ReportChartView
                 report={reportData}
                 previousReport={previousReportData}
-                compareEnabled={filter.comparePrevious}
+                compareEnabled={compareDetails}
               />
             )}
 
             {/* Chế độ xem Bảng */}
-            {(filter.displayMode === 'BOTH' || filter.displayMode === 'TABLE') && (
+            {(displayedFilter.displayMode === 'BOTH' || displayedFilter.displayMode === 'TABLE') && (
               <ReportTableView
                 title={currentTitle}
-                subtitle="Sắp xếp theo doanh thu giảm dần"
+                subtitle={displayedFilter.reportType === 'THEO_THOI_GIAN' ? 'Sắp xếp theo thời gian' : 'Sắp xếp theo doanh thu giảm dần'}
                 items={reportData.items}
                 previousItems={previousReportData?.items}
-                compareEnabled={filter.comparePrevious}
+                compareEnabled={compareDetails}
               />
             )}
 

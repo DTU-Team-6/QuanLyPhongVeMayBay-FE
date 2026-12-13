@@ -39,7 +39,7 @@ function formatDateLabel(value) {
 }
 
 function GrowthBadge({ growth, fallbackLabel }) {
-  if (!growth) {
+  if (!growth || growth.percent === null) {
     return <span className="text-xs text-[#64748b]">{fallbackLabel}</span>;
   }
   const positive = growth.isPositive;

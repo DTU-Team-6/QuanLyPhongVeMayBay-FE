@@ -60,10 +60,7 @@ export default function ReportTableView({
             <tbody className="divide-y divide-[#e2e8f0] text-[13px]">
               {items.map((item, index) => {
                 const isTop1 = index === 0;
-                const prevItem = prevMap.get(item.key) || {
-                  doanhThu: Math.round((item.doanhThu || 0) * 0.8), // Giá trị tương đối nếu kỳ trước chưa có dữ liệu riêng
-                };
-                const prevRev = prevItem?.doanhThu || 0;
+                const prevRev = prevMap.get(item.key)?.doanhThu ?? 0;
                 const growth = calculateGrowth(item.doanhThu, prevRev);
 
                 return (
@@ -121,12 +118,12 @@ export default function ReportTableView({
                         <td className="py-3.5 px-4 text-center">
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${
-                              growth.isPositive
+                              growth.percent === null ? 'bg-slate-100 text-slate-600' : growth.isPositive
                                 ? 'bg-[#ecfdf5] text-[#047857]'
                                 : 'bg-[#fef2f2] text-[#b91c1c]'
                             }`}
                           >
-                            {growth.isPositive ? '↑' : '↓'} {Math.abs(growth.percent)}%
+                            {growth.percent === null ? '—' : `${growth.isPositive ? '↑' : '↓'} ${Math.abs(growth.percent)}%`}
                           </span>
                         </td>
                       </>

@@ -12,6 +12,9 @@ export default function ReportChartView({
   const items = report?.items || [];
   const summary = report?.summary || {};
   const totalRevenue = summary.tongDoanhThu || 0;
+  const previousByKey = useMemo(() => new Map(
+    (previousReport?.items ?? []).map(item => [item.key, Number(item.doanhThu) || 0])
+  ), [previousReport]);
 
   // 1. Chuẩn bị dữ liệu cho Biểu đồ đường (Line Chart)
   const lineChartData = useMemo(() => {
@@ -19,9 +22,7 @@ export default function ReportChartView({
 
     // Chuyển đơn vị thành triệu đồng để vẽ biểu đồ
     const rawValues = items.map((it) => Number(it.doanhThu || 0) / 1000000);
-    const prevRawValues = (previousReport?.items || []).map(
-      (it) => Number(it.doanhThu || 0) / 1000000
-    );
+    const prevRawValues = compareEnabled ? items.map(it => (previousByKey.get(it.key) ?? 0) / 1000000) : [];
 
     // Tìm giá trị lớn nhất để chia tỷ lệ trục Y
     const maxNumber = Math.max(...rawValues, ...prevRawValues, 10);
@@ -31,45 +32,32 @@ export default function ReportChartView({
     return {
       labels: items.map((it) => it.label || it.key),
       values: rawValues,
-      prevValues: prevRawValues.length > 0
-        ? prevRawValues
-        : rawValues.map((v) => Math.round(v * 0.8)), // Fallback 80% nếu kỳ trước chưa có số liệu chi tiết
+      prevValues: prevRawValues,
       maxVal,
     };
-  }, [items, previousReport]);
+  }, [items, compareEnabled, previousByKey]);
 
   // 2. Chuẩn bị dữ liệu cho Biểu đồ tròn / donut tỷ trọng hãng
   const airlineShares = useMemo(() => {
     const defaultPalette = ['#0284c7', '#38bdf8', '#bae6fd', '#f59e0b', '#10b981'];
 
-    if (items.length === 0 || totalRevenue === 0) {
-      return [
-        { label: 'Vietnam Airlines', percent: 55, amount: 396000000, prevAmount: 330000000, color: '#0284c7' },
-        { label: 'Vietjet Air', percent: 30, amount: 216000000, prevAmount: 180000000, color: '#38bdf8' },
-        { label: 'Bamboo Airways', percent: 15, amount: 108000000, prevAmount: 90000000, color: '#bae6fd' },
-      ];
-    }
-
-    let accPercent = 0;
-    return items.slice(0, 5).map((it, idx) => {
-      const amount = Number(it.doanhThu || 0);
-      const percent = totalRevenue > 0 ? Math.round((amount / totalRevenue) * 100) : 0;
-      const prevAmount = Math.round(amount * 0.83); // Tham chiếu kỳ trước
-      const startAngle = (accPercent / 100) * 360;
-      accPercent += percent;
-      const endAngle = (accPercent / 100) * 360;
-
-      return {
-        label: it.label || it.key,
-        amount,
-        prevAmount,
-        percent,
-        startAngle,
-        endAngle,
-        color: defaultPalette[idx % defaultPalette.length],
-      };
+    if (totalRevenue <= 0) return [];
+    const rows = items.map(it => ({
+      key: it.key, label: it.label || it.key, amount: Number(it.doanhThu) || 0,
+      prevAmount: previousByKey.get(it.key) ?? 0,
+    })).filter(it => it.amount > 0).sort((a, b) => b.amount - a.amount);
+    const shares = rows.slice(0, 5);
+    const remaining = rows.slice(5);
+    if (remaining.length) shares.push({
+      key: 'other', label: 'Các mục còn lại',
+      amount: remaining.reduce((sum, it) => sum + it.amount, 0),
+      prevAmount: remaining.reduce((sum, it) => sum + it.prevAmount, 0),
     });
-  }, [items, totalRevenue]);
+    return shares.map((it, idx) => ({
+      ...it, percent: (it.amount / totalRevenue) * 100,
+      color: defaultPalette[idx] ?? '#64748b',
+    }));
+  }, [items, totalRevenue, previousByKey]);
 
   // Vẽ các đường SVG cho biểu đồ đường
   const svgWidth = 600;
@@ -249,7 +237,7 @@ export default function ReportChartView({
               Tỷ trọng doanh thu
             </h3>
             <p className="text-[#64748b] text-[13px]">
-              Tỷ trọng kỳ hiện tại và đối chiếu kỳ trước
+              {compareEnabled ? 'Tỷ trọng kỳ hiện tại và đối chiếu kỳ trước' : 'Tỷ trọng doanh thu kỳ hiện tại'}
             </p>
           </div>
 
@@ -268,7 +256,7 @@ export default function ReportChartView({
 
                   return (
                     <circle
-                      key={i}
+                      key={slice.key}
                       cx="50"
                       cy="50"
                       r="38"
@@ -297,8 +285,8 @@ export default function ReportChartView({
 
           {/* Danh sách chú giải hãng */}
           <div className="flex flex-col gap-3 mt-4 pt-3 border-t border-[#f1f5f9]">
-            {airlineShares.map((item, index) => (
-              <div key={index} className="flex items-center justify-between text-[13px]">
+            {airlineShares.map((item) => (
+              <div key={item.key} className="flex items-center justify-between text-[13px]">
                 <div className="flex items-center gap-2.5">
                   <span
                     className="size-2.5 rounded-xs shrink-0"
@@ -307,12 +295,12 @@ export default function ReportChartView({
                   <div className="flex flex-col">
                     <span className="text-[#334155] font-semibold">{item.label}</span>
                     <span className="text-[#64748b] text-[11px]">
-                      {Math.round(item.amount / 1000000)} / {Math.round(item.prevAmount / 1000000)} triệu • hiện tại / kỳ trước
+                      {formatCurrency(item.amount)}{compareEnabled && ` • Kỳ trước ${formatCurrency(item.prevAmount)}`}
                     </span>
                   </div>
                 </div>
                 <span className="text-[#334155] font-bold text-[14px]">
-                  {item.percent}%
+                  {item.percent.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%
                 </span>
               </div>
             ))}
@@ -335,7 +323,7 @@ export default function ReportChartView({
               {airlineShares[0] && (
                 <>
                   Đối tượng dẫn đầu là <strong>{airlineShares[0].label}</strong> chiếm{' '}
-                  <strong>{airlineShares[0].percent}%</strong> tổng tỷ trọng.
+                  <strong>{airlineShares[0].percent.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%</strong> tổng tỷ trọng.
                 </>
               )}
             </>

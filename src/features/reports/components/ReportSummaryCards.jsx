@@ -45,7 +45,7 @@ export default function ReportSummaryCards({ summary, previousSummary, compareEn
                   : 'bg-[#fef2f2] text-[#b91c1c]'
               }`}
             >
-              {revGrowth.isPositive ? '↑' : '↓'} {Math.abs(revGrowth.percent)}%
+              {revGrowth.percent === null ? '—' : `${revGrowth.isPositive ? '↑' : '↓'} ${Math.abs(revGrowth.percent)}%`}
             </span>
             <span className="text-[#64748b] text-[12px]">
               {formatCurrency(prevDoanhThu)} kỳ trước
@@ -83,7 +83,7 @@ export default function ReportSummaryCards({ summary, previousSummary, compareEn
                   : 'bg-[#fef2f2] text-[#b91c1c]'
               }`}
             >
-              {ticketGrowth.isPositive ? '↑' : '↓'} {Math.abs(ticketGrowth.percent)}%
+              {ticketGrowth.percent === null ? '—' : `${ticketGrowth.isPositive ? '↑' : '↓'} ${Math.abs(ticketGrowth.percent)}%`}
             </span>
             <span className="text-[#64748b] text-[12px]">
               {prevSoVe.toLocaleString('vi-VN')} vé kỳ trước
@@ -112,7 +112,9 @@ export default function ReportSummaryCards({ summary, previousSummary, compareEn
               revGrowth.isPositive ? 'text-[#0f172a]' : 'text-red-600'
             }`}
           >
-            {revGrowth.isPositive ? `+${revGrowth.percent}%` : `${revGrowth.percent}%`}
+            {compareEnabled && revGrowth.percent !== null
+              ? `${revGrowth.isPositive ? '+' : ''}${revGrowth.percent}%`
+              : '—'}
           </p>
         </div>
 
@@ -125,7 +127,7 @@ export default function ReportSummaryCards({ summary, previousSummary, compareEn
                   : 'bg-[#fef2f2] text-[#b91c1c]'
               }`}
             >
-              {revGrowth.isPositive ? '↑' : '↓'} {Math.abs(revGrowth.percent)}%
+              {revGrowth.percent === null ? '—' : `${revGrowth.isPositive ? '↑' : '↓'} ${Math.abs(revGrowth.percent)}%`}
             </span>
             <span className="text-[#64748b] text-[12px]">
               {revGrowth.diff >= 0 ? 'Tăng ' : 'Giảm '}

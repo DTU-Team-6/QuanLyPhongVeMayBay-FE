@@ -163,23 +163,18 @@ export function validateReportFilter(filter) {
  * Tính toán % tăng trưởng và chênh lệch giữa hai số
  * @param {number} current
  * @param {number} previous
- * @returns {{ diff: number, percent: number, isPositive: boolean }}
+ * @returns {{ diff: number, percent: number | null, isPositive: boolean }}
  */
 export function calculateGrowth(current, previous) {
   const curr = Number(current) || 0;
   const prev = Number(previous) || 0;
   const diff = curr - prev;
 
-  let percent = 0;
-  if (prev !== 0) {
-    percent = (diff / prev) * 100;
-  } else if (curr > 0) {
-    percent = 100;
-  }
+  const percent = prev === 0 ? (curr === 0 ? 0 : null) : Math.round((diff / prev) * 1000) / 10;
 
   return {
     diff,
-    percent: Math.round(percent * 10) / 10,
+    percent,
     isPositive: diff >= 0,
   };
 }
@@ -194,11 +189,16 @@ export function buildReportCSV(report) {
   const items = report?.items || [];
 
   const headers = ['STT', 'Hạng', 'Đối tượng', 'Số đơn đặt chỗ', 'Số vé bán ra', 'Doanh thu (VNĐ)', 'Lợi nhuận (VNĐ)'];
+  const quoteLabel = (value) => {
+    const label = String(value ?? '');
+    const prefix = /^\s*[=+@-]/.test(label) || /^[\t\r\n]/.test(label) ? "'" : '';
+    return `"${prefix}${label.replace(/"/g, '""')}"`;
+  };
 
   const rows = items.map((item, index) => [
     index + 1,
     `#${index + 1}`,
-    `"${(item.label || item.key || '').replace(/"/g, '""')}"`,
+    quoteLabel(item.label || item.key),
     item.soDonDatCho || 0,
     item.soVeBanRa || 0,
     item.doanhThu || 0,

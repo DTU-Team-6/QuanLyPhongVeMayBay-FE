@@ -81,6 +81,16 @@ test('calculateGrowth calculates percentage and differences accurately', () => {
   assert.equal(decrease.isPositive, false);
 });
 
+test('không hiển thị phần trăm tăng trưởng khi kỳ trước bằng 0', () => {
+  assert.deepEqual(calculateGrowth(150000, 0), { diff: 150000, percent: null, isPositive: true });
+  assert.equal(calculateGrowth(0, 0).percent, 0);
+});
+
+test('xuất nhãn bắt đầu bằng dấu cộng dưới dạng văn bản CSV', () => {
+  const csv = buildReportCSV({items: [{ label: '+ Phòng vé "Hà Nội"' }]});
+  assert.ok(csv.includes(`"'+ Phòng vé ""Hà Nội"""`));
+});
+
 test('buildReportCSV generates UTF-8 BOM CSV text with headers and rows', () => {
   const report = {
     startDate: '2026-10-26',
