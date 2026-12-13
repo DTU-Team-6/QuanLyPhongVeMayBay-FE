@@ -96,3 +96,9 @@
 - Bảng và biểu đồ đối chiếu dùng số liệu backend. Hiển thị lỗi khi kỳ trước chưa tải được, giữ tên file theo kỳ đã tạo, và xuất nhãn CSV dưới dạng văn bản.
 - Chat giữ đúng trang hội thoại khi cập nhật tự động. Kết quả gửi tin gắn với phiên hoặc hội thoại đã gửi.
 - Tách các trang quản trị khỏi JS tải ban đầu. Build giảm tệp JS chính từ khoảng 725,8 kB xuống 448,4 kB.
+
+### Bộ lọc hạng vé và lịch sử giao dịch
+
+- Chọn hạng vé từ trang chủ hoặc tìm lại ở trang kết quả. Danh sách chuyến, lịch giá và hộp chi tiết cùng dùng hạng đã chọn. Khóa xác nhận khi hạng vé vừa hết chỗ.
+- Bỏ qua phản hồi lịch sử cũ có thể ghi đè bộ lọc mới và giới hạn số nút trang hiển thị.
+- Build và 38/38 test đạt. Trình duyệt đã kiểm tra chọn hạng, giá đúng, hết chỗ và đổi bộ lọc khi phản hồi cũ về chậm.
