@@ -5,6 +5,7 @@ import chevronUpIcon from '../../../assets/chevron-up.svg';
 import arrowLeftRightIcon from '../../../assets/arrow-left-right.svg';
 import searchIcon from '../../../assets/search.svg';
 import { tinhGioiHanKhach, MAX_TONG_KHACH } from '../../../utils/passengerRules';
+import { getVietnamDate } from '../../../utils/formatters';
 
 /**
  * Danh sách sân bay giống FlightSearchForm
@@ -46,7 +47,7 @@ export default function FlightSearchSidebar({ defaultParams, selectedAirlines, o
   const [soTreEm, setSoTreEm] = useState(Number(defaultParams?.soTreEm) || 0);
   const [passengerOpen, setPassengerOpen] = useState(false);
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = getVietnamDate();
 
   // Số em bé do trang kết quả giữ (sidebar không chỉnh em bé) nhưng vẫn phải
   // tính vào tổng để không cho chọn quá 9 khách như Backend quy định.

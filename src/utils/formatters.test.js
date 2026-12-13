@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { formatCurrency, formatTime, formatDate, formatFullDate, formatDuration } from './formatters.js';
+import { getVietnamDate, shiftCalendarDate } from './formatters.js';
+
+test('ngày tìm chuyến theo giờ Việt Nam tại thời điểm qua nửa đêm', () => {
+  assert.equal(getVietnamDate(new Date('2026-12-31T17:05:00Z')), '2027-01-01');
+  assert.equal(shiftCalendarDate('2027-01-01', -2), '2026-12-30');
+  assert.equal(shiftCalendarDate('2026-12-31', 2), '2027-01-02');
+  assert.equal(shiftCalendarDate('2026-02-30', 0), null);
+});
 
 test('formatCurrency formats numbers to Vietnamese currency', () => {
   assert.equal(formatCurrency(1800000), '1.800.000 ₫');

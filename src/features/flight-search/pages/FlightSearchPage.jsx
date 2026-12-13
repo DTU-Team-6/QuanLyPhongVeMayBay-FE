@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import Loading from '../../../components/common/Loading';
 import FlightSearchSidebar from '../components/FlightSearchSidebar';
@@ -8,7 +8,7 @@ import FlightCard from '../components/FlightCard';
 import SelectedFlightBar from '../components/SelectedFlightBar';
 import FlightDetailModal from '../components/FlightDetailModal';
 import flightSearchService from '../services/flightSearchService';
-import { formatCurrency } from '../../../utils/formatters';
+import { formatCurrency, getVietnamDate, shiftCalendarDate } from '../../../utils/formatters';
 import { isValidRoundTripTime } from '../roundTrip';
 
 /**
@@ -29,8 +29,9 @@ export default function FlightSearchPage() {
   const soNguoiLon = Number(searchParams.get('soNguoiLon')) || 1;
   const soTreEm = Number(searchParams.get('soTreEm')) || 0;
   const soEmBe = Number(searchParams.get('soEmBe')) || 0;
-  const ngayDiParam = searchParams.get('ngayDi') || new Date().toISOString().split('T')[0];
-  const ngayVeParam = searchParams.get('ngayVe') || '';
+  const today = getVietnamDate();
+  const ngayDiParam = shiftCalendarDate(searchParams.get('ngayDi'), 0) ?? today;
+  const ngayVeParam = shiftCalendarDate(searchParams.get('ngayVe'), 0) ?? '';
 
   const [ngayDi, setNgayDi] = useState(ngayDiParam);
   const [ngayVe, setNgayVe] = useState(ngayVeParam);
@@ -59,6 +60,9 @@ export default function FlightSearchPage() {
   const [loading, setLoading] = useState(false);
   const [loadingVe, setLoadingVe] = useState(false);
   const [error, setError] = useState(null);
+  const [errorVe, setErrorVe] = useState(null);
+  const outboundRequest = useRef(0);
+  const inboundRequest = useRef(0);
 
   // ---- Giá theo ngày (DateTabBar) ----
   const [minPriceMapDi, setMinPriceMapDi] = useState(null);
@@ -85,6 +89,7 @@ export default function FlightSearchPage() {
 
   // ---- Hàm gọi API tìm chuyến ----
   const fetchChuyenDi = useCallback(async () => {
+    const requestId = ++outboundRequest.current;
     if (!maDi || !maDen || !ngayDi) return;
     setLoading(true);
     setError(null);
@@ -96,18 +101,22 @@ export default function FlightSearchPage() {
         soNguoiLon,
         soTreEm,
       });
-      setDanhSachDi(Array.isArray(data) ? data : []);
+      if (requestId === outboundRequest.current) setDanhSachDi(Array.isArray(data) ? data : []);
     } catch (err) {
+      if (requestId !== outboundRequest.current) return;
       setError(err);
       setDanhSachDi([]);
     } finally {
-      setLoading(false);
+      if (requestId === outboundRequest.current) setLoading(false);
     }
   }, [maDi, maDen, ngayDi, soNguoiLon, soTreEm]);
 
   const fetchChuyenVe = useCallback(async () => {
+    const requestId = ++inboundRequest.current;
+    setErrorVe(null);
     if (loaiVe !== 'roundTrip' || !ngayVe || !maDi || !maDen) {
       setDanhSachVe([]);
+      setLoadingVe(false);
       return;
     }
     setLoadingVe(true);
@@ -119,67 +128,45 @@ export default function FlightSearchPage() {
         soNguoiLon,
         soTreEm,
       });
-      setDanhSachVe(Array.isArray(data) ? data : []);
-    } catch {
+      if (requestId === inboundRequest.current) setDanhSachVe(Array.isArray(data) ? data : []);
+    } catch (err) {
+      if (requestId !== inboundRequest.current) return;
+      setErrorVe(err);
       setDanhSachVe([]);
     } finally {
-      setLoadingVe(false);
+      if (requestId === inboundRequest.current) setLoadingVe(false);
     }
   }, [loaiVe, maDi, maDen, ngayVe, soNguoiLon, soTreEm]);
 
-  const fetchMinPriceDi = useCallback(async () => {
-    if (!maDi || !maDen || !ngayDi) return;
-    const base = new Date(ngayDi + 'T00:00:00');
-    const start = new Date(base);
-    start.setDate(base.getDate() - 2);
-    const end = new Date(base);
-    end.setDate(base.getDate() + 2);
-    const fmt = (d) => d.toISOString().split('T')[0];
-    const map = await flightSearchService.getMinPriceByDateRange({
-      maDi,
-      maDen,
-      ngayBatDau: fmt(start),
-      ngayKetThuc: fmt(end),
-      soNguoiLon,
-      soTreEm,
-    });
-    setMinPriceMapDi(map);
-  }, [maDi, maDen, ngayDi, soNguoiLon, soTreEm]);
-
-  const fetchMinPriceVe = useCallback(async () => {
-    if (loaiVe !== 'roundTrip' || !maDi || !maDen || !ngayVe) return;
-    const base = new Date(ngayVe + 'T00:00:00');
-    const start = new Date(base);
-    start.setDate(base.getDate() - 2);
-    const end = new Date(base);
-    end.setDate(base.getDate() + 2);
-    const fmt = (d) => d.toISOString().split('T')[0];
-    const map = await flightSearchService.getMinPriceByDateRange({
-      maDi: maDen,
-      maDen: maDi,
-      ngayBatDau: fmt(start),
-      ngayKetThuc: fmt(end),
-      soNguoiLon,
-      soTreEm,
-    });
-    setMinPriceMapVe(map);
-  }, [loaiVe, maDi, maDen, ngayVe, soNguoiLon, soTreEm]);
+  const loadCalendarPrices = useCallback((from, to, flightDate, setPrices) => {
+    let active = true;
+    setPrices(null);
+    if (from && to && flightDate) {
+      flightSearchService.getMinPriceByDateRange({
+        maDi: from, maDen: to,
+        ngayBatDau: shiftCalendarDate(flightDate, -2),
+        ngayKetThuc: shiftCalendarDate(flightDate, 2),
+        soNguoiLon, soTreEm,
+      }).then((map) => { if (active) setPrices(map); });
+    }
+    return () => { active = false; };
+  }, [soNguoiLon, soTreEm]);
 
   useEffect(() => {
     fetchChuyenDi();
-    fetchMinPriceDi();
-  }, [fetchChuyenDi, fetchMinPriceDi]);
+    setChuyenDaChon((prev) => ({ ...prev, di: null }));
+    return () => { outboundRequest.current += 1; };
+  }, [fetchChuyenDi]);
 
   useEffect(() => {
-    if (loaiVe === 'roundTrip') {
-      fetchChuyenVe();
-      fetchMinPriceVe();
-    } else {
-      setDanhSachVe([]);
-      setMinPriceMapVe(null);
-      setChuyenDaChon((prev) => ({ ...prev, ve: null }));
-    }
-  }, [fetchChuyenVe, fetchMinPriceVe, loaiVe]);
+    fetchChuyenVe();
+    setChuyenDaChon((prev) => ({ ...prev, ve: null }));
+    return () => { inboundRequest.current += 1; };
+  }, [fetchChuyenVe]);
+
+  useEffect(() => loadCalendarPrices(maDi, maDen, ngayDi, setMinPriceMapDi), [loadCalendarPrices, maDi, maDen, ngayDi]);
+  useEffect(() => loadCalendarPrices(maDen, maDi, loaiVe === 'roundTrip' ? ngayVe : '', setMinPriceMapVe),
+    [loadCalendarPrices, loaiVe, maDi, maDen, ngayVe]);
 
   // ---- Lọc + sắp xếp danh sách ----
   const sortFlights = useCallback(
@@ -475,10 +462,7 @@ export default function FlightSearchPage() {
 
               <DateTabBar
                 selectedDate={ngayDi}
-                minDate={(() => {
-                  const d = new Date();
-                  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                })()}
+                minDate={today}
                 onDateChange={handleDateDiChange}
                 minPriceMap={minPriceMapDi}
               />
@@ -586,6 +570,11 @@ export default function FlightSearchPage() {
 
               {loadingVe ? (
                 <Loading message="Đang tìm chuyến về..." />
+              ) : errorVe ? (
+                <div role="alert" className="rounded-[10px] border border-red-200 bg-red-50 p-6 text-center text-red-700">
+                  <p>Không thể tải danh sách chuyến về. {errorVe.message}</p>
+                  <button type="button" onClick={fetchChuyenVe} className="mt-2 font-semibold underline">Thử lại</button>
+                </div>
               ) : danhSachVeFiltered.length === 0 ? (
                 <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-8 text-center">
                   <p className="text-[14px] font-semibold text-[#334155]">

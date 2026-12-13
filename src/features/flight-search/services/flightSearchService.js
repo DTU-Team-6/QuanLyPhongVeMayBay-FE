@@ -23,8 +23,8 @@ export const flightSearchService = {
 
   /**
    * Lấy giá thấp nhất theo từng ngày trong dải ngày
-   * Gọi BE qua endpoint /flights/min-price-by-date nếu BE hỗ trợ.
-   * Nếu BE không có endpoint này, trả về null để giao diện hiển thị "--".
+   * Gọi BE qua endpoint /flights/min-price-by-date.
+   * Khi tra giá thất bại, khách vẫn xem được kết quả tìm chuyến.
    * @param {string} maDi - Mã sân bay đi
    * @param {string} maDen - Mã sân bay đến
    * @param {string} ngayBatDau - Ngày bắt đầu dải (YYYY-MM-DD)
@@ -47,7 +47,6 @@ export const flightSearchService = {
       // BE trả về dạng { data: { '2026-11-12': 500000, '2026-11-13': 450000, ... } }
       return res?.data || null;
     } catch {
-      // Endpoint chưa tồn tại hoặc lỗi → trả null, UI sẽ hiển thị "--"
       return null;
     }
   },

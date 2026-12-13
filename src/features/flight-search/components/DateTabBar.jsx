@@ -1,5 +1,4 @@
-import { useState, useEffect } from 'react';
-import { formatCurrency } from '../../../utils/formatters';
+import { formatCurrency, shiftCalendarDate } from '../../../utils/formatters';
 
 /**
  * Dải tab ngày ngang (5 ngày: 2 trước + hôm nay chọn + 2 sau)
@@ -12,18 +11,7 @@ import { formatCurrency } from '../../../utils/formatters';
  * @param {string} selectedDate - 'YYYY-MM-DD'
  */
 function buildDateRange(selectedDate) {
-  const base = new Date(selectedDate + 'T00:00:00');
-  const days = [];
-  for (let i = -2; i <= 2; i++) {
-    const d = new Date(base);
-    d.setDate(base.getDate() + i);
-    // Định dạng YYYY-MM-DD local
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    days.push(`${yyyy}-${mm}-${dd}`);
-  }
-  return days;
+  return [-2, -1, 0, 1, 2].map(offset => shiftCalendarDate(selectedDate, offset));
 }
 
 /**

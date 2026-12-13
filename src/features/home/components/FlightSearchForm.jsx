@@ -5,6 +5,7 @@ import chevronDownIcon from '../../../assets/chevron-down.svg';
 import chevronUpIcon from '../../../assets/chevron-up.svg';
 import searchIcon from '../../../assets/search.svg';
 import { tinhGioiHanKhach, MAX_TONG_KHACH } from '../../../utils/passengerRules';
+import { getVietnamDate, shiftCalendarDate } from '../../../utils/formatters';
 
 const AIRPORTS = [
   { code: 'SGN', city: 'TP. Hồ Chí Minh', name: 'Tân Sơn Nhất' },
@@ -31,16 +32,9 @@ export default function FlightSearchForm({ onSearch }) {
   const [maDen, setMaDen] = useState('HAN');
 
   // Ngày khởi hành mặc định (hôm nay hoặc ngày mai)
-  const today = new Date();
-  const defaultDeparture = new Date(today);
-  defaultDeparture.setDate(today.getDate() + 1);
-  const defaultReturn = new Date(today);
-  defaultReturn.setDate(today.getDate() + 4);
-
-  const formatDateValue = (d) => d.toISOString().split('T')[0];
-
-  const [ngayDi, setNgayDi] = useState(formatDateValue(defaultDeparture));
-  const [ngayVe, setNgayVe] = useState(formatDateValue(defaultReturn));
+  const today = getVietnamDate();
+  const [ngayDi, setNgayDi] = useState(() => shiftCalendarDate(today, 1));
+  const [ngayVe, setNgayVe] = useState(() => shiftCalendarDate(today, 4));
 
   // Bộ chọn hành khách
   const [passengerDropdownOpen, setPassengerDropdownOpen] = useState(false);
@@ -199,7 +193,7 @@ export default function FlightSearchForm({ onSearch }) {
             <input
               type="date"
               value={ngayDi}
-              min={formatDateValue(new Date())}
+              min={today}
               onChange={(e) => setNgayDi(e.target.value)}
               className="w-full h-[40px] px-3 bg-white border border-[#cbd5e1] rounded-[8px] text-[14px] text-[#0f172a] focus:outline-hidden focus:border-[#0284c7] cursor-pointer"
             />

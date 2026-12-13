@@ -5,6 +5,7 @@ import TripSummaryCard from '../components/TripSummaryCard';
 import PaymentSummaryCard from '../components/PaymentSummaryCard';
 import bookingService, { newRoundTripRequestId } from '../services/bookingService';
 import { ApiError } from '../../../services/apiClient';
+import { getVietnamDate } from '../../../utils/formatters';
 
 /**
  * Stepper hiển thị bước đặt vé
@@ -96,8 +97,7 @@ export default function PassengerInfoPage() {
   const validate = (danhSach) => {
     const newErrors = {};
     let isValid = true;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = new Date(`${getVietnamDate()}T00:00:00`);
     const resolveFlightDate = (raw) => {
       if (!raw) return today;
       if (typeof raw === 'string') {
@@ -108,7 +108,7 @@ export default function PassengerInfoPage() {
         return new Date(raw[0], raw[1] - 1, raw[2]);
       }
       if (typeof raw === 'object') {
-        const iso = raw.thoiGianDiaPhuong || raw.gioDiaPhuong || raw.iso || raw.value;
+        const iso = raw.dateTime || raw.thoiGianDiaPhuong || raw.gioDiaPhuong || raw.iso || raw.value;
         if (typeof iso === 'string') {
           const parsed = new Date(`${iso.slice(0, 10)}T00:00:00`);
           return Number.isNaN(parsed.getTime()) ? today : parsed;
@@ -117,6 +117,7 @@ export default function PassengerInfoPage() {
       return today;
     };
     const flightDate = resolveFlightDate(chuyenDi?.thoiGianKhoiHanh);
+    const returnDate = chuyenVe && loaiVe === 'roundTrip' ? resolveFlightDate(chuyenVe.thoiGianKhoiHanh) : flightDate;
 
     const calcAge = (birthStr, refDate) => {
       const b = new Date(`${birthStr}T00:00:00`);
@@ -147,6 +148,7 @@ export default function PassengerInfoPage() {
           isValid = false;
         } else {
           const age = calcAge(hk.ngaySinh, flightDate);
+          const returnAge = calcAge(hk.ngaySinh, returnDate);
           if (hk.loaiHanhKhach === 'NGUOI_LON' && age < 12) {
             errs.ngaySinh = `Người lớn phải từ 12 tuổi trở lên tính đến ngày bay (hiện ${age} tuổi)`;
             isValid = false;
@@ -155,6 +157,10 @@ export default function PassengerInfoPage() {
             isValid = false;
           } else if (hk.loaiHanhKhach === 'EM_BE' && (age < 0 || age >= 2)) {
             errs.ngaySinh = `Em bé phải dưới 2 tuổi tính đến ngày bay (hiện ${age} tuổi)`;
+            isValid = false;
+          } else if ((hk.loaiHanhKhach === 'TRE_EM' && returnAge >= 12)
+            || (hk.loaiHanhKhach === 'EM_BE' && returnAge >= 2)) {
+            errs.ngaySinh = 'Hành khách đổi nhóm tuổi trước chuyến về. Vui lòng đặt riêng từng chiều.';
             isValid = false;
           }
         }
@@ -255,7 +261,7 @@ export default function PassengerInfoPage() {
         if (Array.isArray(err.details) && err.details.length > 0) {
           const mappedErrors = {};
           err.details.forEach((d) => {
-            const match = /^hanhKhach\[(\d+)\]\.(.+)$/.exec(d.field || '');
+            const match = /^(?:chieuDi\.)?hanhKhach\[(\d+)\]\.(.+)$/.exec(d.field || '');
             if (match) {
               const idx = Number(match[1]);
               const fieldName = match[2];
