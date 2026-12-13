@@ -28,26 +28,33 @@ export default function AdminChatPage() {
   const [olderLoading, setOlderLoading] = useState(false);
   const [messagesError, setMessagesError] = useState('');
   const request = useRef(0);
+  const conversationRequest = useRef(0);
+  const activeCustomer = useRef(null);
+  const foregroundMessages = useRef(false);
+  const selectedId = selected?.khachHangId ?? null;
 
   const loadConversations = useCallback(async (page = 0, quiet = false) => {
     if (!isAdmin) return;
+    const serial = ++conversationRequest.current;
     if (!quiet) setConversationsLoading(true);
     try {
       const result = await chatService.conversations(page);
+      if (serial !== conversationRequest.current) return;
       setConversations(result.content);
-      setConversationPage(page);
       setConversationTotal(result.totalPages);
+      setConversationPage(current => Math.min(current, Math.max(0, result.totalPages - 1)));
       setConversationsError('');
     } catch (error) {
-      setConversationsError(error.message || 'Không tải được danh sách hội thoại.');
+      if (serial === conversationRequest.current) setConversationsError(error.message || 'Không tải được danh sách hội thoại.');
     } finally {
-      setConversationsLoading(false);
+      if (serial === conversationRequest.current) setConversationsLoading(false);
     }
   }, [isAdmin]);
 
   const loadMessages = useCallback(async (customerId, page = 0, quiet = false) => {
-    if (!isAdmin || !customerId) return;
+    if (!isAdmin || !customerId || activeCustomer.current !== customerId || (quiet && foregroundMessages.current)) return;
     const serial = ++request.current;
+    foregroundMessages.current = !quiet;
     if (page > 0) setOlderLoading(true);
     else if (!quiet) setMessagesLoading(true);
     try {
@@ -60,30 +67,52 @@ export default function AdminChatPage() {
     } catch (error) {
       if (serial === request.current) setMessagesError(error.message || 'Không tải được tin nhắn.');
     } finally {
-      if (serial === request.current) { setMessagesLoading(false); setOlderLoading(false); }
+      if (serial === request.current) {
+        foregroundMessages.current = false;
+        setMessagesLoading(false);
+        setOlderLoading(false);
+      }
     }
   }, [isAdmin]);
 
   useEffect(() => {
     if (!isAdmin) return;
-    loadConversations();
+    loadConversations(conversationPage);
     const timer = window.setInterval(() => loadConversations(conversationPage, true), 10000);
-    return () => window.clearInterval(timer);
+    return () => { window.clearInterval(timer); conversationRequest.current += 1; };
   }, [isAdmin, conversationPage, loadConversations]);
 
   useEffect(() => {
-    if (!selected || !isAdmin) return;
+    if (!selectedId || !isAdmin) return;
+    activeCustomer.current = selectedId;
     setMessages([]);
     setMessagePage(0);
-    loadMessages(selected.khachHangId);
-    const timer = window.setInterval(() => loadMessages(selected.khachHangId, 0, true), 10000);
-    return () => { window.clearInterval(timer); request.current += 1; };
-  }, [selected, isAdmin, loadMessages]);
+    loadMessages(selectedId);
+    const timer = window.setInterval(() => loadMessages(selectedId, 0, true), 10000);
+    return () => {
+      window.clearInterval(timer);
+      activeCustomer.current = null;
+      foregroundMessages.current = false;
+      request.current += 1;
+    };
+  }, [selectedId, isAdmin, loadMessages]);
 
   async function send(content) {
-    const saved = await chatService.sendAdmin(selected.khachHangId, content);
+    const saved = await chatService.sendAdmin(selectedId, content);
+    if (activeCustomer.current !== selectedId) return;
     if (saved?.id) setMessages(previous => mergeMessages(previous, [saved]));
-    await loadMessages(selected.khachHangId, 0, true);
+    await loadMessages(selectedId, 0, true);
+  }
+
+  function selectConversation(conversation) {
+    if (conversation?.khachHangId === selectedId) return;
+    activeCustomer.current = null;
+    request.current += 1;
+    setMessages([]);
+    setMessageTotal(0);
+    setMessagePage(0);
+    setMessagesError('');
+    setSelected(conversation);
   }
 
   return <AdminShell user={user} activeKey="chat">
@@ -97,11 +126,11 @@ export default function AdminChatPage() {
         {conversationsLoading && <p role="status" className="p-4 text-sm text-slate-500">Đang tải danh sách...</p>}
         {conversationsError && <p role="alert" className="p-4 text-sm text-rose-600">{conversationsError}</p>}
         {!conversationsLoading && !conversationsError && !conversations.length && <p className="p-4 text-sm text-slate-500">Chưa có hội thoại.</p>}
-        <div className="max-h-[500px] overflow-y-auto">{conversations.map(item => <button key={item.khachHangId} type="button" onClick={() => setSelected(item)} className={`block w-full border-b border-slate-100 px-4 py-3 text-left hover:bg-sky-50 ${selected?.khachHangId === item.khachHangId ? 'bg-sky-50' : ''}`}><span className="block truncate text-sm font-semibold text-slate-800">{item.hoTen || `Khách hàng #${item.khachHangId}`}</span><span className="block truncate text-xs text-slate-500">{item.email}</span></button>)}</div>
-        {conversationTotal > 1 && <div className="flex items-center justify-between p-3 text-xs"><button type="button" disabled={conversationPage === 0 || conversationsLoading} onClick={() => loadConversations(conversationPage - 1)} className="text-[#0284c7] disabled:opacity-40">Trước</button><span>{conversationPage + 1}/{conversationTotal}</span><button type="button" disabled={conversationPage + 1 >= conversationTotal || conversationsLoading} onClick={() => loadConversations(conversationPage + 1)} className="text-[#0284c7] disabled:opacity-40">Sau</button></div>}
+        <div className="max-h-[500px] overflow-y-auto">{conversations.map(item => <button key={item.khachHangId} type="button" onClick={() => selectConversation(item)} className={`block w-full border-b border-slate-100 px-4 py-3 text-left hover:bg-sky-50 ${selected?.khachHangId === item.khachHangId ? 'bg-sky-50' : ''}`}><span className="block truncate text-sm font-semibold text-slate-800">{item.hoTen || `Khách hàng #${item.khachHangId}`}</span><span className="block truncate text-xs text-slate-500">{item.email}</span></button>)}</div>
+        {conversationTotal > 1 && <div className="flex items-center justify-between p-3 text-xs"><button type="button" disabled={conversationPage === 0 || conversationsLoading} onClick={() => setConversationPage(conversationPage - 1)} className="text-[#0284c7] disabled:opacity-40">Trước</button><span>{conversationPage + 1}/{conversationTotal}</span><button type="button" disabled={conversationPage + 1 >= conversationTotal || conversationsLoading} onClick={() => setConversationPage(conversationPage + 1)} className="text-[#0284c7] disabled:opacity-40">Sau</button></div>}
       </aside>
       <section className={`min-w-0 ${selected ? 'flex' : 'hidden md:flex'} h-[580px] flex-col`} aria-label="Nội dung hội thoại">
-        {selected ? <><div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3"><button type="button" onClick={() => setSelected(null)} className="text-sm text-[#0284c7] md:hidden">← Trở lại</button><div><h2 className="font-semibold">{selected.hoTen || `Khách hàng #${selected.khachHangId}`}</h2><p className="text-xs text-slate-500">{selected.email}</p></div></div><ChatMessages viewerRole="ADMIN" messages={messages} loading={messagesLoading} error={messagesError} onRetry={() => loadMessages(selected.khachHangId, messagePage)} onOlder={() => loadMessages(selected.khachHangId, messagePage + 1)} hasOlder={messagePage + 1 < messageTotal} loadingOlder={olderLoading} /><ChatComposer key={selected.khachHangId} onSend={send} /></> : <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-slate-500">Chọn một hội thoại để xem và trả lời.</div>}
+        {selected ? <><div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3"><button type="button" onClick={() => selectConversation(null)} className="text-sm text-[#0284c7] md:hidden">← Trở lại</button><div><h2 className="font-semibold">{selected.hoTen || `Khách hàng #${selected.khachHangId}`}</h2><p className="text-xs text-slate-500">{selected.email}</p></div></div><ChatMessages viewerRole="ADMIN" messages={messages} loading={messagesLoading} error={messagesError} onRetry={() => loadMessages(selected.khachHangId, messagePage)} onOlder={() => loadMessages(selected.khachHangId, messagePage + 1)} hasOlder={messagePage + 1 < messageTotal} loadingOlder={olderLoading} /><ChatComposer key={selected.khachHangId} onSend={send} /></> : <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-slate-500">Chọn một hội thoại để xem và trả lời.</div>}
       </section>
     </div>}
   </AdminShell>;
