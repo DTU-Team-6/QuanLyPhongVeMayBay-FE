@@ -102,3 +102,8 @@
 - Chọn hạng vé từ trang chủ hoặc tìm lại ở trang kết quả. Danh sách chuyến, lịch giá và hộp chi tiết cùng dùng hạng đã chọn. Khóa xác nhận khi hạng vé vừa hết chỗ.
 - Bỏ qua phản hồi lịch sử cũ có thể ghi đè bộ lọc mới và giới hạn số nút trang hiển thị.
 - Build và 38/38 test đạt. Trình duyệt đã kiểm tra chọn hạng, giá đúng, hết chỗ và đổi bộ lọc khi phản hồi cũ về chậm.
+
+### Thử lại đặt vé một chiều và tiếp tục sau đăng nhập
+
+- Gửi lại đơn một chiều với cùng UUID. Nếu phải đăng nhập giữa luồng, khôi phục chuyến, hạng vé và UUID từ dữ liệu tạm theo tab. Hành khách nhập lại thông tin cá nhân.
+- Build và 38/38 bài kiểm thử đạt. Trình duyệt xác nhận đăng nhập quay lại đúng chuyến và thử lại sau khi mất phản hồi trả về đúng đơn đã tạo.

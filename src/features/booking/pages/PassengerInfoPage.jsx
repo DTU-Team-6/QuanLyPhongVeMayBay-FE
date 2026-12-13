@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import PassengerForm from '../components/PassengerForm';
 import TripSummaryCard from '../components/TripSummaryCard';
 import PaymentSummaryCard from '../components/PaymentSummaryCard';
-import bookingService, { newRoundTripRequestId } from '../services/bookingService';
+import bookingService, { newBookingRequestId } from '../services/bookingService';
+import { bookingLoginPath, clearBookingAfterLogin, PASSENGER_PAGE, readBookingAfterLogin } from '../bookingResume';
 import { ApiError } from '../../../services/apiClient';
 import { getVietnamDate } from '../../../utils/formatters';
 
@@ -60,9 +61,12 @@ function BookingStepper({ currentStep }) {
  * Nhận state từ location.state: { chuyenDi, chuyenVe, soNguoiLon, soTreEm, soEmBe, loaiVe, tongTien }
  */
 export default function PassengerInfoPage() {
-  const { state, key: locationKey } = useLocation();
+  const { state: locationState, search, key: locationKey } = useLocation();
   const navigate = useNavigate();
-  const roundTripRequest = useRef(null);
+  const bookingRequest = useRef(null);
+  const resumeLogin = new URLSearchParams(search).get('tiep-tuc') === '1';
+  const state = useMemo(() => locationState?.chuyenDi ? locationState : resumeLogin ? readBookingAfterLogin() : null,
+    [locationState, resumeLogin]);
 
   const chuyenDi = state?.chuyenDi || null;
   const chuyenVe = state?.chuyenVe || null;
@@ -82,8 +86,12 @@ export default function PassengerInfoPage() {
   useEffect(() => {
     if (!chuyenDi) {
       navigate('/chuyen-bay', { replace: true });
+    } else if (resumeLogin) {
+      navigate(PASSENGER_PAGE, { replace: true, state });
+    } else {
+      clearBookingAfterLogin();
     }
-  }, [chuyenDi, navigate]);
+  }, [chuyenDi, navigate, resumeLogin, state]);
 
   useEffect(() => {
     bookingService.getBaggageOptions().then((opts) => {
@@ -235,12 +243,13 @@ export default function PassengerInfoPage() {
 
     try {
       const request = buildBookingRequest(chuyenDi.hangVeId);
-      if (loaiVe === 'roundTrip' && roundTripRequest.current?.locationKey !== locationKey) {
-        roundTripRequest.current = { locationKey, id: state?.maYeuCau ?? newRoundTripRequestId() };
+      if (bookingRequest.current?.locationKey !== locationKey) {
+        bookingRequest.current = { locationKey, id: state?.maYeuCau ?? newBookingRequestId() };
       }
+      const requestId = bookingRequest.current.id;
       const { bookingDi, bookingVe } = loaiVe === 'roundTrip'
-        ? await bookingService.createRoundTrip(request, chuyenVe.hangVeId, roundTripRequest.current.id)
-        : { bookingDi: await bookingService.createBooking(request), bookingVe: null };
+        ? await bookingService.createRoundTrip(request, chuyenVe.hangVeId, requestId)
+        : { bookingDi: await bookingService.createBooking(request, requestId), bookingVe: null };
 
       navigate('/dat-ve/thanh-toan', {
         state: {
@@ -283,6 +292,8 @@ export default function PassengerInfoPage() {
             type: 'gheChiem',
             message: err.message || 'Chuyến bay không còn khả dụng. Vui lòng chọn chuyến bay khác.',
           });
+        } else if (err.code === 'BOOKING_REQUEST_CONFLICT') {
+          setSubmitError({ type: 'khac', message: err.message });
         } else if (err.code === 'GHE_DA_BI_CHIEM' || err.code === 'HET_CHO' || err.status === 409) {
           setSubmitError({
             type: 'gheChiem',
@@ -332,7 +343,7 @@ export default function PassengerInfoPage() {
             <p className="font-semibold text-amber-800 text-[13px]">⚠️ {submitError.message}</p>
             <button
               type="button"
-              onClick={() => navigate('/dang-nhap')}
+              onClick={() => navigate(bookingLoginPath({ ...state, maYeuCau: bookingRequest.current?.id ?? state?.maYeuCau }))}
               className="px-4 py-1.5 bg-[#0284c7] text-white text-[12px] font-semibold rounded-[6px] hover:bg-[#0369a1] transition cursor-pointer"
             >
               Đăng nhập ngay →

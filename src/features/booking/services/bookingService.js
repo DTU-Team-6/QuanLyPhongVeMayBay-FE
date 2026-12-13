@@ -1,6 +1,6 @@
 import apiClient from '../../../services/apiClient';
 
-export function newRoundTripRequestId() {
+export function newBookingRequestId() {
   if (crypto.randomUUID) return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -37,8 +37,9 @@ export const bookingService = {
    * }
    * @returns {Promise<Object>} BookingResponse { id, maDatCho, tongGiaBan, trangThai, soHanhKhach }
    */
-  async createBooking(bookingData) {
-    const res = await apiClient('/dat-cho', {
+  async createBooking(bookingData, maYeuCau) {
+    const query = maYeuCau ? `?${new URLSearchParams({ maYeuCau })}` : '';
+    const res = await apiClient(`/dat-cho${query}`, {
       method: 'POST',
       body: JSON.stringify(bookingData),
     });

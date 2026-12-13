@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { formatCurrency } from '../../../utils/formatters';
-import { newRoundTripRequestId } from '../../booking/services/bookingService';
+import { newBookingRequestId } from '../../booking/services/bookingService';
 import { isValidRoundTripTime } from '../roundTrip';
 
 /**
@@ -42,7 +42,7 @@ export default function SelectedFlightBar({
         soEmBe,
         loaiVe,
         tongTien,
-        ...(loaiVe === 'roundTrip' && { maYeuCau: newRoundTripRequestId() }),
+        maYeuCau: newBookingRequestId(),
       },
     });
   };

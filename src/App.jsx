@@ -3,6 +3,7 @@ import { Suspense, useEffect } from 'react';
 import Loading from './components/common/Loading';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import router from './app/routes';
+import { bookingLoginPath, PASSENGER_PAGE } from './features/booking/bookingResume';
 
 function AuthRouter() {
   const { sessionExpired, clearSessionExpired } = useAuth();
@@ -10,7 +11,9 @@ function AuthRouter() {
   useEffect(() => {
     if (sessionExpired) {
       clearSessionExpired();
-      router.navigate('/dang-nhap', {
+      const current = router.state.location;
+      const loginPath = current.pathname === PASSENGER_PAGE ? bookingLoginPath(current.state) : '/dang-nhap';
+      router.navigate(loginPath, {
         replace: true,
         state: { message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' },
       });
