@@ -17,7 +17,7 @@ export const flightService = {
   /**
    * Tìm kiếm chuyến bay theo điều kiện
    */
-  async searchFlights({ maDi, maDen, ngayDi, soNguoiLon = 1, soTreEm = 0, maHang }) {
+  async searchFlights({ maDi, maDen, ngayDi, soNguoiLon = 1, soTreEm = 0, maHang, loaiKhoang }) {
     const params = new URLSearchParams({
       maDi,
       maDen,
@@ -28,6 +28,7 @@ export const flightService = {
     if (maHang) {
       params.append('maHang', maHang);
     }
+    if (loaiKhoang) params.set('loaiKhoang', loaiKhoang);
     const res = await apiClient(`/flights?${params.toString()}`);
     return res?.data || [];
   },

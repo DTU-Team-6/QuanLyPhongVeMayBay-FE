@@ -27,7 +27,7 @@ export default function FlightSearchForm({ onSearch }) {
   const navigate = useNavigate();
 
   const [tripType, setTripType] = useState('roundTrip'); // 'oneWay' | 'roundTrip'
-  const [cabinClass, setCabinClass] = useState('Phổ thông');
+  const [loaiKhoang, setLoaiKhoang] = useState('');
   const [maDi, setMaDi] = useState('SGN');
   const [maDen, setMaDen] = useState('HAN');
 
@@ -62,9 +62,10 @@ export default function FlightSearchForm({ onSearch }) {
     if (tripType === 'roundTrip' && ngayVe) {
       query.append('ngayVe', ngayVe);
     }
+    if (loaiKhoang) query.set('loaiKhoang', loaiKhoang);
 
     if (onSearch) {
-      onSearch({ maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, soEmBe, tripType });
+      onSearch({ maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, soEmBe, tripType, loaiKhoang });
     } else {
       navigate(`/chuyen-bay?${query.toString()}`);
     }
@@ -116,9 +117,12 @@ export default function FlightSearchForm({ onSearch }) {
             </span>
           </label>
 
-          <div className="ml-auto bg-[#f1f5f9] px-2.5 py-1 rounded-full text-[12px] font-semibold text-[#64748b]">
-            {cabinClass}
-          </div>
+          <select aria-label="Hạng vé" value={loaiKhoang} onChange={(event) => setLoaiKhoang(event.target.value)}
+            className="ml-auto rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-700">
+            <option value="">Tất cả hạng vé</option>
+            <option value="PHO_THONG">Phổ thông</option>
+            <option value="THUONG_GIA">Thương gia</option>
+          </select>
         </div>
 
         {/* Điểm đi và Điểm đến */}

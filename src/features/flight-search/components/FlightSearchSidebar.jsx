@@ -43,6 +43,7 @@ export default function FlightSearchSidebar({ defaultParams, selectedAirlines, o
   const [ngayDi, setNgayDi] = useState(defaultParams?.ngayDi || '');
   const [ngayVe, setNgayVe] = useState(defaultParams?.ngayVe || '');
   const [loaiVe, setLoaiVe] = useState(defaultParams?.loaiVe || 'oneWay');
+  const [loaiKhoang, setLoaiKhoang] = useState(defaultParams?.loaiKhoang || '');
   const [soNguoiLon, setSoNguoiLon] = useState(Number(defaultParams?.soNguoiLon) || 1);
   const [soTreEm, setSoTreEm] = useState(Number(defaultParams?.soTreEm) || 0);
   const [passengerOpen, setPassengerOpen] = useState(false);
@@ -62,7 +63,7 @@ export default function FlightSearchSidebar({ defaultParams, selectedAirlines, o
 
   const handleSearch = (e) => {
     e.preventDefault();
-    onSearch && onSearch({ maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, loaiVe });
+    onSearch && onSearch({ maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, loaiVe, loaiKhoang });
   };
 
   return (
@@ -90,6 +91,16 @@ export default function FlightSearchSidebar({ defaultParams, selectedAirlines, o
               </label>
             ))}
           </div>
+
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-700">
+            Hạng vé
+            <select value={loaiKhoang} onChange={(event) => setLoaiKhoang(event.target.value)}
+              className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs">
+              <option value="">Tất cả hạng vé</option>
+              <option value="PHO_THONG">Phổ thông</option>
+              <option value="THUONG_GIA">Thương gia</option>
+            </select>
+          </label>
 
           {/* Điểm đi → điểm đến */}
           <div className="flex items-center gap-2">

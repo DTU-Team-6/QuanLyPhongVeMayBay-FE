@@ -17,8 +17,8 @@ export const flightSearchService = {
    * @param {number} params.soTreEm - Số trẻ em
    * @param {string} [params.maHang] - Mã hãng hàng không để lọc (tùy chọn)
    */
-  async searchFlights({ maDi, maDen, ngayDi, soNguoiLon = 1, soTreEm = 0, maHang }) {
-    return flightService.searchFlights({ maDi, maDen, ngayDi, soNguoiLon, soTreEm, maHang });
+  async searchFlights(params) {
+    return flightService.searchFlights(params);
   },
 
   /**
@@ -33,7 +33,7 @@ export const flightSearchService = {
    * @param {number} soTreEm - Số trẻ em
    * @returns {Promise<Object|null>} Map { 'YYYY-MM-DD': giaThapNhat } hoặc null nếu BE chưa hỗ trợ
    */
-  async getMinPriceByDateRange({ maDi, maDen, ngayBatDau, ngayKetThuc, soNguoiLon = 1, soTreEm = 0 }) {
+  async getMinPriceByDateRange({ maDi, maDen, ngayBatDau, ngayKetThuc, soNguoiLon = 1, soTreEm = 0, loaiKhoang }) {
     try {
       const params = new URLSearchParams({
         maDi,
@@ -43,6 +43,7 @@ export const flightSearchService = {
         soNguoiLon: String(soNguoiLon),
         soTreEm: String(soTreEm),
       });
+      if (loaiKhoang) params.set('loaiKhoang', loaiKhoang);
       const res = await apiClient(`/flights/min-price-by-date?${params.toString()}`);
       // BE trả về dạng { data: { '2026-11-12': 500000, '2026-11-13': 450000, ... } }
       return res?.data || null;
