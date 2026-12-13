@@ -1,21 +1,14 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { lazy } from 'react';
 import MainLayout from '../components/layout/MainLayout';
-import AdminDashboardPage from '../features/admin/pages/AdminDashboardPage';
 import HomePage from '../features/home/pages/HomePage';
-import ReportPage from '../features/reports/pages/ReportPage';
 import PlaceholderPage from '../components/common/PlaceholderPage';
-import EmployeePage from '../features/employees/pages/EmployeePage';
-import TicketPage from '../features/tickets/pages/TicketPage';
-import AdminChatPage from '../features/chat/pages/AdminChatPage';
 import MyFlightsPage from '../features/my-flights/pages/MyFlightsPage';
 import FlightSearchPage from '../features/flight-search/pages/FlightSearchPage';
 import PassengerInfoPage from '../features/booking/pages/PassengerInfoPage';
 import PaymentPage from '../features/payment/pages/PaymentPage';
 import PaymentResultPage from '../features/payment/pages/PaymentResultPage';
 import TransactionHistoryPage from '../features/payment/pages/TransactionHistoryPage';
-import ReconciliationPage from '../features/payment/pages/ReconciliationPage';
-import AdminNewsListPage from '../features/news/pages/AdminNewsListPage';
-import AdminNewsFormPage from '../features/news/pages/AdminNewsFormPage';
 import PublicNewsListPage from '../features/news/pages/PublicNewsListPage';
 import PublicNewsDetailPage from '../features/news/pages/PublicNewsDetailPage';
 import LoginPage from '../features/auth/pages/LoginPage';
@@ -23,6 +16,15 @@ import RegisterPage from '../features/auth/pages/RegisterPage';
 import OAuthCallbackPage from '../features/auth/pages/OAuthCallbackPage';
 import PersonalInfoPage from '../features/account/pages/PersonalInfoPage';
 import ChangePasswordPage from '../features/account/pages/ChangePasswordPage';
+
+const AdminDashboardPage = lazy(() => import('../features/admin/pages/AdminDashboardPage'));
+const ReportPage = lazy(() => import('../features/reports/pages/ReportPage'));
+const EmployeePage = lazy(() => import('../features/employees/pages/EmployeePage'));
+const TicketPage = lazy(() => import('../features/tickets/pages/TicketPage'));
+const AdminChatPage = lazy(() => import('../features/chat/pages/AdminChatPage'));
+const ReconciliationPage = lazy(() => import('../features/payment/pages/ReconciliationPage'));
+const AdminNewsListPage = lazy(() => import('../features/news/pages/AdminNewsListPage'));
+const AdminNewsFormPage = lazy(() => import('../features/news/pages/AdminNewsFormPage'));
 
 export const router = createBrowserRouter([
   { path: '/quan-ly', element: <AdminDashboardPage /> },

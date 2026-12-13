@@ -89,3 +89,10 @@
 
 - Lưu UUID của lượt đặt trong lịch sử điều hướng để dùng lại khi thử sau lỗi mạng hoặc khi tải lại form. Lọc chuyến về khởi hành trước khi chiều đi hạ cánh.
 - Hiển thị thời gian còn lại theo mốc máy chủ và thời gian trôi qua trong trang. Kiểm tra trình duyệt với API mô phỏng đã qua luồng mất phản hồi, lọc chuyến về và lệch giờ máy khách.
+
+### Rà soát tìm chuyến, báo cáo và chat
+
+- Lịch giá gọi API backend và tính ngày theo giờ Việt Nam. Kết quả cũ bị bỏ qua khi đổi ngày nhanh. Form hành khách đọc ngày bay từ `dateTime` và kiểm tra cả chiều về.
+- Bảng và biểu đồ đối chiếu dùng số liệu backend. Hiển thị lỗi khi kỳ trước chưa tải được, giữ tên file theo kỳ đã tạo, và xuất nhãn CSV dưới dạng văn bản.
+- Chat giữ đúng trang hội thoại khi cập nhật tự động. Kết quả gửi tin gắn với phiên hoặc hội thoại đã gửi.
+- Tách các trang quản trị khỏi JS tải ban đầu. Build giảm tệp JS chính từ khoảng 725,8 kB xuống 448,4 kB.

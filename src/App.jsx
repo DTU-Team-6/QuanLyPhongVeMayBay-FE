@@ -1,5 +1,6 @@
 import { RouterProvider } from 'react-router-dom';
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
+import Loading from './components/common/Loading';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import router from './app/routes';
 
@@ -28,7 +29,11 @@ function AuthRouter() {
     return () => window.removeEventListener('auth-login-other-tab', handleLoginOtherTab);
   }, []);
 
-  return <RouterProvider router={router} />;
+  return (
+    <Suspense fallback={<Loading message="Đang tải trang..." />}>
+      <RouterProvider router={router} />
+    </Suspense>
+  );
 }
 
 export default function App() {
