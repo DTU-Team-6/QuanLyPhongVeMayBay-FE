@@ -10,7 +10,7 @@ import CancelBookingDialog from '../components/CancelBookingDialog';
 
 /**
  * Màn hình 6.4.3 – Thanh toán vé (/tai-khoan/thanh-toan và /dat-ve/thanh-toan)
- * - Lấy danh sách đơn đặt chỗ chờ thanh toán thật từ BE: GET /api/v1/thanh-toan/lich-su?trangThai=CHO_THANH_TOAN
+ * - Lấy danh sách đặt chỗ còn hạn giữ chỗ từ BE.
  * - Hỗ trợ thanh toán qua VNPAY hoặc PayPal (gọi POST /api/v1/thanh-toan/tao-url)
  * - Hiển thị số tiền VND và USD do BE trả về khi thanh toán PayPal
  */

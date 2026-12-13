@@ -107,3 +107,8 @@
 
 - Gửi lại đơn một chiều với cùng UUID. Nếu phải đăng nhập giữa luồng, khôi phục chuyến, hạng vé và UUID từ dữ liệu tạm theo tab. Hành khách nhập lại thông tin cá nhân.
 - Build và 38/38 bài kiểm thử đạt. Trình duyệt xác nhận đăng nhập quay lại đúng chuyến và thử lại sau khi mất phản hồi trả về đúng đơn đã tạo.
+
+### Lọc đơn còn hạn trên màn hình thanh toán
+
+- Màn hình thanh toán yêu cầu API lọc các đơn còn hạn giữ chỗ. Màn hình lịch sử giữ các bộ lọc và hiển thị các đơn đã hết hạn.
+- Build và 38/38 bài kiểm thử đạt. Trình duyệt kiểm tra danh sách với một đơn còn hạn và hai đơn quá hạn.

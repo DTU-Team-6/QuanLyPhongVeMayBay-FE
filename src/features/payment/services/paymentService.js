@@ -11,11 +11,12 @@ export const paymentService = {
    * @param {string} [params.tuNgay] - YYYY-MM-DD
    * @param {string} [params.denNgay] - YYYY-MM-DD
    * @param {string} [params.trangThai] - 'CHO_THANH_TOAN' | 'DA_THANH_TOAN' | 'DA_HUY' | ''
+   * @param {boolean} [params.chiConHanGiuCho=false]
    * @param {number} [params.page=0]
    * @param {number} [params.size=6]
    * @returns {Promise<Object>} PageResponse<TransactionHistoryDto>
    */
-  async getTransactionHistory({ tuNgay, denNgay, trangThai, page = 0, size = 6 } = {}) {
+  async getTransactionHistory({ tuNgay, denNgay, trangThai, chiConHanGiuCho = false, page = 0, size = 6 } = {}) {
     const query = new URLSearchParams({
       page: String(page),
       size: String(size),
@@ -23,6 +24,7 @@ export const paymentService = {
     if (tuNgay) query.set('tuNgay', tuNgay);
     if (denNgay) query.set('denNgay', denNgay);
     if (trangThai) query.set('trangThai', trangThai);
+    if (chiConHanGiuCho) query.set('chiConHanGiuCho', 'true');
 
     const res = await apiClient(`/thanh-toan/lich-su?${query.toString()}`);
     return res?.data || {
@@ -42,6 +44,7 @@ export const paymentService = {
   async getPendingBookings({ page = 0, size = 50 } = {}) {
     return this.getTransactionHistory({
       trangThai: 'CHO_THANH_TOAN',
+      chiConHanGiuCho: true,
       page,
       size,
     });
