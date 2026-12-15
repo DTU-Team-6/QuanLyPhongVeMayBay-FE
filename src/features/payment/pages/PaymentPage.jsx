@@ -20,6 +20,7 @@ export default function PaymentPage() {
 
   const [pendingList, setPendingList] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [paymentBookingId, setPaymentBookingId] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('VNPAY'); // 'VNPAY' | 'PAYPAL'
 
   const [loading, setLoading] = useState(true);
@@ -49,6 +50,7 @@ export default function PaymentPage() {
     setError(null);
     setActionError(null);
     setSelectedIds([]);
+    setPaymentBookingId(null);
     try {
       const pageRes = await paymentService.getPendingBookings({ page: 0, size: 50 });
       const observedAt = performance.now();
@@ -106,11 +108,12 @@ export default function PaymentPage() {
     [pendingList, selectedIds]
   );
 
-  // Chỉ lấy giaTien từ BE khi chọn đúng 1 đơn (BE thanh toán theo từng datChoId, không tự cộng ở FE)
-  const singleSelectedBooking = selectedBookings.length === 1 ? selectedBookings[0] : null;
+  // Một giao dịch chỉ thanh toán cho một mã, kể cả khi đang tích nhiều đơn.
+  const paymentBooking = selectedBookings.find((item) => item.datChoId === paymentBookingId)
+    ?? selectedBookings.find((item) => item.datChoId === selectedIds[0]);
   // Tính thời gian còn lại ở máy chủ, rồi đếm theo thời gian đã trôi qua trong trang.
-  const holdAtReceipt = Date.parse(singleSelectedBooking?.hetHanGiuCho) - Date.parse(singleSelectedBooking?.thoiDiemMayChu);
-  const holdDeadline = singleSelectedBooking?.observedAt + holdAtReceipt;
+  const holdAtReceipt = Date.parse(paymentBooking?.hetHanGiuCho) - Date.parse(paymentBooking?.thoiDiemMayChu);
+  const holdDeadline = paymentBooking?.observedAt + holdAtReceipt;
   const secondsLeft = Number.isFinite(holdDeadline) ? Math.max(0, Math.ceil((holdDeadline - now) / 1000)) : null;
   const holdExpired = secondsLeft === 0;
   const minutesText = String(Math.floor((secondsLeft ?? 0) / 60)).padStart(2, '0');
@@ -127,9 +130,9 @@ export default function PaymentPage() {
     return () => window.clearInterval(timer);
   }, [holdDeadline]);
 
-  const currentPayment = singleSelectedBooking
+  const currentPayment = paymentBooking
     && preparedPayment
-    && preparedPayment.datChoId === singleSelectedBooking.datChoId
+    && preparedPayment.datChoId === paymentBooking.datChoId
     && preparedPayment.phuongThuc === paymentMethod
     ? preparedPayment
     : null;
@@ -216,14 +219,8 @@ export default function PaymentPage() {
 
   const handleProceedPayment = async () => {
     if (processing) return;
-    if (selectedBookings.length === 0) {
+    if (!paymentBooking) {
       setActionError('Vui lòng chọn một mã đặt chỗ cần thanh toán.');
-      return;
-    }
-    if (selectedBookings.length > 1) {
-      setActionError(
-        'Mỗi giao dịch thanh toán áp dụng cho 1 mã đặt chỗ. Vui lòng chỉ chọn 1 mã đặt chỗ để thanh toán.'
-      );
       return;
     }
     if (Number.isFinite(holdDeadline) && performance.now() >= holdDeadline) {
@@ -231,7 +228,7 @@ export default function PaymentPage() {
       return;
     }
 
-    const target = selectedBookings[0];
+    const target = paymentBooking;
     const requestId = ++paymentRequest.current;
     setProcessing(true);
     setActionError(null);
@@ -282,7 +279,7 @@ export default function PaymentPage() {
     window.location.href = vnpayPrepared.paymentUrl;
   };
 
-  const highlightBooking = singleSelectedBooking;
+  const highlightBooking = paymentBooking;
 
   return (
     <div className="w-full bg-[#f8fafc] min-h-[calc(100vh-72px)] py-6 px-4 lg:px-8">
@@ -497,24 +494,45 @@ export default function PaymentPage() {
                           : `Đã chọn ${selectedBookings.length} đơn (${selectedBookings.map((b) => b.maDatCho).join(', ')})`}
                     </p>
                     <p className="text-[12px] text-[#64748b] mt-0.5">
-                      {singleSelectedBooking
-                        ? `${singleSelectedBooking.tuyenBay || ''} · Ngày bay ${formatLocalDate(singleSelectedBooking.ngayBay)}`
-                        : selectedBookings.length > 1
-                          ? 'Bỏ tích các mã còn lại để thanh toán từng mã đặt chỗ.'
-                          : 'Tick chọn mã đặt chỗ ở bảng phía trên để thanh toán'}
+                      {paymentBooking
+                        ? `${paymentBooking.maDatCho} · ${paymentBooking.tuyenBay || ''} · Ngày bay ${formatLocalDate(paymentBooking.ngayBay)}`
+                        : 'Tích mã đặt chỗ ở bảng phía trên để thanh toán'}
                     </p>
                   </div>
 
                   <div className="text-right">
-                    {singleSelectedBooking ? (
+                    {paymentBooking ? (
                       <p className="text-[24px] font-bold text-[#f97316]">
-                        {formatCurrency(singleSelectedBooking.giaTien)}
+                        {formatCurrency(paymentBooking.giaTien)}
                       </p>
                     ) : (
                       <p className="text-[14px] font-semibold text-[#94a3b8]">—</p>
                     )}
                   </div>
                 </div>
+
+                {selectedBookings.length > 1 && (
+                  <fieldset className="mt-4" disabled={processing}>
+                    <legend className="text-[13px] font-semibold text-[#334155]">Mã đặt chỗ thanh toán lần này</legend>
+                    <div className="mt-2 flex flex-wrap gap-3">
+                      {selectedBookings.map((booking) => (
+                        <label key={booking.datChoId} className="flex items-center gap-2 rounded-[8px] border border-[#cbd5e1] px-3 py-2 text-[13px] text-[#334155]">
+                          <input
+                            type="radio"
+                            name="payment-booking"
+                            checked={booking.datChoId === paymentBooking?.datChoId}
+                            onChange={() => {
+                              invalidatePreparedPayment();
+                              setActionError(null);
+                              setPaymentBookingId(booking.datChoId);
+                            }}
+                          />
+                          {booking.maDatCho} · {booking.tuyenBay}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
 
                 {/* Lựa chọn cổng thanh toán */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
@@ -612,7 +630,7 @@ export default function PaymentPage() {
 
                   <button
                     type="button"
-                    disabled={processing || !singleSelectedBooking || (holdExpired && !currentPayment)}
+                    disabled={processing || !paymentBooking || (holdExpired && !currentPayment)}
                     onClick={
                       paymentMethod === 'PAYPAL' && paypalPrepared
                         ? handleOpenPayPal
