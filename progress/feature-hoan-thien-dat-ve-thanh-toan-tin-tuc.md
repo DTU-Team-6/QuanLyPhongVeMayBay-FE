@@ -128,6 +128,10 @@
 
 - Luồng đặt khứ hồi dùng API tạo một mã đặt chỗ cho cả hai chiều. Màn hình thanh toán chọn mã mới và dùng tổng tiền do backend trả.
 - Khi chọn hai mã khứ hồi cũ, nút thanh toán tự gộp rồi chuẩn bị giao dịch cho mã chung. Màn hình cập nhật mã và tổng tiền do backend trả trước khi mở cổng thanh toán.
+
+### QR mô phỏng VNPay
+
+- Hiển thị QR mẫu, số tiền và nút xác nhận ở trang VNPay mô phỏng. Mở trang chỉ lấy trạng thái giao dịch.
 - Build và 38/38 bài kiểm thử frontend đạt.
 
 ### Quyền xem báo cáo

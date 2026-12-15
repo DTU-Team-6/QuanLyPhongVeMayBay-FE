@@ -96,6 +96,11 @@ export const paymentService = {
     return res?.data;
   },
 
+  async confirmVnPaySimulation(queryString) {
+    const res = await apiClient(`/thanh-toan/vnpay/mo-phong/xac-nhan?${queryString}`, { method: 'POST' });
+    return res?.data;
+  },
+
   /**
    * Yêu cầu BE xác nhận và capture đơn PayPal (BE tự verify với PayPal API)
    * @param {string} orderId

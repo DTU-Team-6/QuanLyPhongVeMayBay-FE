@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Loading from '../../../components/common/Loading';
+import simulationQr from '../../../assets/vnpay-demo-qr.png';
 import paymentService from '../services/paymentService';
 import { formatCurrency } from '../../../utils/formatters';
 import { formatPaymentMethod } from '../utils/paymentFormatters';
@@ -15,8 +16,11 @@ export default function PaymentResultPage({ isCancelled = false }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [refreshCount, setRefreshCount] = useState(0);
+  const [confirming, setConfirming] = useState(false);
   const initialRequest = useRef(null);
   const query = searchParams.toString();
+  const isVnPaySimulation = searchParams.get('vnp_TxnRef')?.startsWith('VNPSIM')
+    && searchParams.has('vnp_SimToken');
 
   useEffect(() => {
     if (isCancelled) return;
@@ -42,7 +46,7 @@ export default function PaymentResultPage({ isCancelled = false }) {
         if (!response?.trangThai) throw new Error('Máy chủ chưa trả về trạng thái giao dịch.');
         setError(null);
         setResult(response);
-        if (response.trangThai === 'CHO_XU_LY' && !response.canDoiSoat && pollsLeft > 0) {
+        if (!isVnPaySimulation && response.trangThai === 'CHO_XU_LY' && !response.canDoiSoat && pollsLeft > 0) {
           pollTimer = window.setTimeout(() => verify(requestResult(), pollsLeft - 1), 2000);
         }
       } catch (err) {
@@ -65,12 +69,32 @@ export default function PaymentResultPage({ isCancelled = false }) {
       active = false;
       window.clearTimeout(pollTimer);
     };
-  }, [isCancelled, query, refreshCount]);
+  }, [isCancelled, isVnPaySimulation, query, refreshCount]);
 
   const needsReview = result?.canDoiSoat === true;
   const isSuccess = !isCancelled && result?.trangThai === 'THANH_CONG' && !needsReview;
   const isPending = result?.trangThai === 'CHO_XU_LY';
   const isRefunded = result?.trangThai === 'DA_HOAN_TIEN';
+  const awaitingSimulationConfirmation = isVnPaySimulation && isPending && !needsReview;
+
+  const handleConfirmSimulation = async () => {
+    if (confirming || !awaitingSimulationConfirmation) return;
+    setConfirming(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({
+        vnp_TxnRef: searchParams.get('vnp_TxnRef'),
+        vnp_SimToken: searchParams.get('vnp_SimToken'),
+      });
+      const response = await paymentService.confirmVnPaySimulation(params.toString());
+      if (!response?.trangThai) throw new Error('Máy chủ chưa trả về trạng thái giao dịch.');
+      setResult(response);
+    } catch (err) {
+      setError(err.message || 'Không thể xác nhận thanh toán mô phỏng.');
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   return (
     <div className="w-full bg-[#f8fafc] min-h-[calc(100vh-72px)] py-12 px-4">
@@ -139,10 +163,18 @@ export default function PaymentResultPage({ isCancelled = false }) {
                 {isSuccess ? 'Thanh toán thành công'
                   : needsReview ? 'Giao dịch đang được đối soát'
                     : isRefunded ? 'Đã ghi nhận hoàn tiền'
-                      : isPending ? `Đang chờ ${result.phuongThuc === 'PAYPAL' ? 'PayPal' : 'VNPay'} xác nhận`
+                      : awaitingSimulationConfirmation ? 'Thanh toán VNPay mô phỏng'
+                        : isPending ? `Đang chờ ${result.phuongThuc === 'PAYPAL' ? 'PayPal' : 'VNPay'} xác nhận`
                         : 'Thanh toán không thành công'}
               </h1>
-              <p role="status" className="text-[13px] text-[#64748b] mt-1">{error || result?.thongBao}</p>
+              <p role="status" className="text-[13px] text-[#64748b] mt-1">
+                {error || (awaitingSimulationConfirmation
+                  ? 'Mã QR dùng để thử giao diện và không chuyển tiền thật.'
+                  : result?.thongBao)}
+              </p>
+              {awaitingSimulationConfirmation && (
+                <img src={simulationQr} alt="Mã QR VNPay mô phỏng" width="168" height="168" className="mx-auto mt-4 rounded-lg border border-[#e2e8f0]" />
+              )}
             </div>
 
             <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] p-4 flex flex-col gap-2.5 text-[13px]">
@@ -173,7 +205,17 @@ export default function PaymentResultPage({ isCancelled = false }) {
               >
                 Xem lịch sử giao dịch
               </Link>
-              {isPending && (
+              {awaitingSimulationConfirmation && (
+                <button
+                  type="button"
+                  disabled={confirming}
+                  onClick={handleConfirmSimulation}
+                  className="px-5 py-2.5 bg-[#0284c7] text-white text-[13px] font-semibold rounded-[8px] hover:bg-[#0369a1] disabled:opacity-50"
+                >
+                  {confirming ? 'Đang xác nhận…' : 'Xác nhận thanh toán mô phỏng'}
+                </button>
+              )}
+              {isPending && !awaitingSimulationConfirmation && (
                 <button
                   type="button"
                   onClick={() => setRefreshCount((count) => count + 1)}
