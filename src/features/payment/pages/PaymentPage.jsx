@@ -15,7 +15,7 @@ import CancelBookingDialog from '../components/CancelBookingDialog';
  * - Hiển thị số tiền VND và USD do BE trả về khi thanh toán PayPal
  */
 export default function PaymentPage() {
-  const { state } = useLocation();
+  const { state, pathname, key: locationKey } = useLocation();
   const navigate = useNavigate();
 
   const [pendingList, setPendingList] = useState([]);
@@ -100,7 +100,7 @@ export default function PaymentPage() {
     return () => {
       bookingRequest.current += 1;
     };
-  }, [loadPendingBookings]);
+  }, [loadPendingBookings, locationKey]);
 
   // Danh sách các đơn đang được tick
   const selectedBookings = useMemo(
@@ -212,6 +212,23 @@ export default function PaymentPage() {
         throw new Error(`${successful}Chưa hủy được ${errors.join(' · ')}`);
       }
       setCancelCandidates(null);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleMergeRoundTrip = async () => {
+    if (processing || selectedBookings.length !== 2) return;
+    invalidatePreparedPayment();
+    setProcessing(true);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const [first, second] = selectedBookings;
+      const combined = await paymentService.mergeRoundTrip(first.datChoId, second.datChoId);
+      navigate(pathname, { replace: true, state: { preselectDatChoId: combined.id } });
+    } catch (err) {
+      setActionError(err.message || 'Không thể gộp hai mã đặt chỗ.');
     } finally {
       setProcessing(false);
     }
@@ -531,6 +548,15 @@ export default function PaymentPage() {
                         </label>
                       ))}
                     </div>
+                    {selectedBookings.length === 2 && (
+                      <button
+                        type="button"
+                        onClick={handleMergeRoundTrip}
+                        className="mt-3 rounded-[8px] border border-[#0284c7] px-3 py-2 text-[13px] font-semibold text-[#0369a1] hover:bg-[#f0f9ff] disabled:opacity-50"
+                      >
+                        Gộp hai chiều để thanh toán chung
+                      </button>
+                    )}
                   </fieldset>
                 )}
 

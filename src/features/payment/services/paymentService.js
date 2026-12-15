@@ -55,6 +55,14 @@ export const paymentService = {
     return res?.data;
   },
 
+  async mergeRoundTrip(donThuNhat, donThuHai) {
+    const res = await apiClient('/dat-cho/khu-hoi/gop', {
+      method: 'POST',
+      body: JSON.stringify({ donThuNhat, donThuHai }),
+    });
+    return res?.data;
+  },
+
   /**
    * Khởi tạo URL thanh toán VNPay hoặc PayPal theo hợp đồng CreatePaymentUrlRequest
    * @param {Object} payload
