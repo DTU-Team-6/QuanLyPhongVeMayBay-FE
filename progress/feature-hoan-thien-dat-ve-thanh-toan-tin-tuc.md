@@ -112,3 +112,8 @@
 
 - Màn hình thanh toán yêu cầu API lọc các đơn còn hạn giữ chỗ. Màn hình lịch sử giữ các bộ lọc và hiển thị các đơn đã hết hạn.
 - Build và 38/38 bài kiểm thử đạt. Trình duyệt kiểm tra danh sách với một đơn còn hạn và hai đơn quá hạn.
+
+### Thử lại đăng nhập OAuth
+
+- Hiển thị thông báo riêng khi phiên OAuth hết hạn hoặc người dùng hủy. Giữ đích đến hợp lệ khi chuyển lại trang đăng nhập để thử lại.
+- Build và 38/38 bài kiểm thử đạt.
