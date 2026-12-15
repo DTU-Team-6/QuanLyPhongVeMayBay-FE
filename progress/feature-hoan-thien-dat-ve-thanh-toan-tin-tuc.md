@@ -117,3 +117,8 @@
 
 - Hiển thị thông báo riêng khi phiên OAuth hết hạn hoặc người dùng hủy. Giữ đích đến hợp lệ khi chuyển lại trang đăng nhập để thử lại.
 - Build và 38/38 bài kiểm thử đạt.
+
+### Tự chọn hai chiều khi đặt vé khứ hồi
+
+- Trang thanh toán chọn cả mã chiều đi và chiều về còn hạn vừa tạo. Truy vấn riêng nếu mã nằm ngoài trang danh sách. Cổng trực tuyến vẫn xử lý từng mã đặt chỗ.
+- Build và 38/38 bài kiểm thử đạt. Đã kiểm tra thêm lựa chọn khứ hồi, một chiều, từ lịch sử và trường hợp một chiều hết hạn.

@@ -34,7 +34,9 @@ export default function PaymentPage() {
   const [preparedPayment, setPreparedPayment] = useState(null);
   const paymentRequest = useRef(0);
   const bookingRequest = useRef(0);
-  const preferredId = state?.preselectDatChoId ?? state?.bookingDi?.id ?? state?.bookingVe?.id ?? null;
+  const preselectedId = state?.preselectDatChoId;
+  const outboundBookingId = state?.bookingDi?.id;
+  const returnBookingId = state?.bookingVe?.id;
   const invalidatePreparedPayment = useCallback(() => {
     paymentRequest.current += 1;
     setPreparedPayment(null);
@@ -54,34 +56,42 @@ export default function PaymentPage() {
       if (requestId !== bookingRequest.current) return;
       setPendingList(list);
 
-      if (preferredId == null) {
+      const requestedIds = [...new Set(
+        (preselectedId == null ? [outboundBookingId, returnBookingId] : [preselectedId])
+          .filter((id) => id != null)
+          .map(String)
+      )];
+
+      if (requestedIds.length === 0) {
         if (list.length > 0) setSelectedIds([list[0].datChoId]);
         return;
       }
 
-      try {
-        let requested = list.find((item) => String(item.datChoId) === String(preferredId));
-        if (!requested) {
-          requested = await paymentService.getPendingBooking(preferredId);
-          if (requestId !== bookingRequest.current) return;
-          if (!requested || String(requested.datChoId) !== String(preferredId)) {
-            throw new Error('Máy chủ không trả về đúng đơn đã chọn.');
-          }
-          requested = { ...requested, observedAt: performance.now() };
-          setPendingList([requested, ...list]);
+      const results = await Promise.allSettled(requestedIds.map(async (id) => {
+        const existing = list.find((item) => String(item.datChoId) === id);
+        if (existing) return { booking: existing, fromDetail: false };
+
+        const booking = await paymentService.getPendingBooking(id);
+        if (!booking || String(booking.datChoId) !== id) {
+          throw new Error('Máy chủ không trả về đúng đơn đã chọn.');
         }
-        setSelectedIds([requested.datChoId]);
-      } catch (err) {
-        if (requestId === bookingRequest.current) {
-          setActionError(err?.message || 'Không tải được đơn bạn đã chọn. Vui lòng thử lại từ lịch sử giao dịch.');
-        }
+        return { booking: { ...booking, observedAt: performance.now() }, fromDetail: true };
+      }));
+      if (requestId !== bookingRequest.current) return;
+
+      const loaded = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+      setPendingList([...loaded.filter((item) => item.fromDetail).map((item) => item.booking), ...list]);
+      setSelectedIds(loaded.map((item) => item.booking.datChoId));
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed) {
+        setActionError(failed.reason?.message || 'Không tải được đơn bạn đã chọn. Vui lòng thử lại từ lịch sử giao dịch.');
       }
     } catch (err) {
       if (requestId === bookingRequest.current) setError(err);
     } finally {
       if (requestId === bookingRequest.current) setLoading(false);
     }
-  }, [preferredId, invalidatePreparedPayment]);
+  }, [preselectedId, outboundBookingId, returnBookingId, invalidatePreparedPayment]);
 
   useEffect(() => {
     loadPendingBookings();
@@ -490,7 +500,7 @@ export default function PaymentPage() {
                       {singleSelectedBooking
                         ? `${singleSelectedBooking.tuyenBay || ''} · Ngày bay ${formatLocalDate(singleSelectedBooking.ngayBay)}`
                         : selectedBookings.length > 1
-                          ? 'Vui lòng chọn 1 mã đặt chỗ mỗi lần thanh toán qua cổng trực tuyến'
+                          ? 'Bỏ tích các mã còn lại để thanh toán từng mã đặt chỗ.'
                           : 'Tick chọn mã đặt chỗ ở bảng phía trên để thanh toán'}
                     </p>
                   </div>
@@ -602,7 +612,7 @@ export default function PaymentPage() {
 
                   <button
                     type="button"
-                    disabled={processing || selectedBookings.length === 0 || (holdExpired && !currentPayment)}
+                    disabled={processing || !singleSelectedBooking || (holdExpired && !currentPayment)}
                     onClick={
                       paymentMethod === 'PAYPAL' && paypalPrepared
                         ? handleOpenPayPal
