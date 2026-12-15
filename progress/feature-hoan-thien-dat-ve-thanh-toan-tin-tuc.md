@@ -134,6 +134,11 @@
 - Hiển thị QR mẫu, số tiền và nút xác nhận ở trang VNPay mô phỏng. Mở trang chỉ lấy trạng thái giao dịch.
 - Rút gọn tiêu đề và nút xác nhận, dùng một nhãn nhỏ để báo giao dịch thử nghiệm không trừ tiền. Build và 38/38 bài kiểm thử đạt.
 - Đưa ghi chú thử nghiệm xuống chân trang và làm nổi bật bước xác nhận sau khi kiểm tra mã đặt chỗ và số tiền.
+
+### Logo hãng bay trên thẻ chuyến
+
+- Bổ sung bốn ảnh PNG theo đường dẫn API đang trả. Thẻ trang chủ, kết quả tìm và hộp chi tiết dùng chung phần hiển thị logo có mã hãng thay thế.
+- Đã kiểm tra API của chuyến DEMO261216B01 và cả bốn đường dẫn ảnh trên localhost. Build và 38/38 bài kiểm thử đạt.
 - Build và 38/38 bài kiểm thử frontend đạt.
 
 ### Quyền xem báo cáo

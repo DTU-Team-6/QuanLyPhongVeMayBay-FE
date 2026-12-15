@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import AirlineLogo from '../../../components/common/AirlineLogo';
 import { formatTime, formatDuration, formatCurrency, formatFullDate } from '../../../utils/formatters';
 import { formatLoaiKhoang } from './FlightCard';
 import flightService from '../../../services/flightService';
@@ -101,17 +102,7 @@ export default function FlightDetailModal({
 
         {/* Logo + hãng + mã chuyến */}
         <div className="flex items-center gap-3 mb-4">
-          {f.hangHangKhong?.logoUrl ? (
-            <img
-              src={f.hangHangKhong.logoUrl}
-              alt={f.hangHangKhong.tenHang}
-              className="h-8 w-auto object-contain"
-            />
-          ) : (
-            <div className="h-8 w-14 bg-[#e2e8f0] rounded flex items-center justify-center text-[11px] font-bold text-[#64748b]">
-              {f.hangHangKhong?.maHang || '??'}
-            </div>
-          )}
+          <AirlineLogo airline={f.hangHangKhong} className="h-8 w-20 bg-slate-50 text-slate-600" />
           <div>
             <p className="text-[13px] font-semibold text-[#334155]">
               {f.hangHangKhong?.tenHang || f.hangHangKhong?.maHang} · {f.maChuyenBay}

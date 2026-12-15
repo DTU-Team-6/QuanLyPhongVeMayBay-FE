@@ -1,5 +1,6 @@
 import { formatCurrency, formatTime, formatDuration } from '../../../utils/formatters';
 import planeIcon from '../../../assets/plane.svg';
+import AirlineLogo from '../../../components/common/AirlineLogo';
 
 /**
  * Thẻ hiển thị một chuyến bay giá rẻ trong danh sách Top 10
@@ -48,29 +49,10 @@ export default function CheapFlightCard({ flight, onSelect }) {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Hãng hàng không */}
         <div className="flex items-center gap-[10px] w-full md:w-[180px] shrink-0">
-          <div
-            className={`size-[36px] rounded-[8px] flex items-center justify-center shrink-0 overflow-hidden ${getAirlineColor(
-              hangHangKhong?.maHang
-            )}`}
-          >
-            {hangHangKhong?.logoUrl ? (
-              <img
-                src={hangHangKhong.logoUrl}
-                alt={hangHangKhong.tenHang || 'Hãng bay'}
-                className="size-full object-contain p-1"
-                onError={(e) => {
-                  e.target.style.display = 'none';
-                  e.target.nextElementSibling.style.display = 'block';
-                }}
-              />
-            ) : null}
-            <img
-              src={planeIcon}
-              alt=""
-              className="size-[20px]"
-              style={{ display: hangHangKhong?.logoUrl ? 'none' : 'block' }}
-            />
-          </div>
+          <AirlineLogo
+            airline={hangHangKhong}
+            className={`size-[36px] ${getAirlineColor(hangHangKhong?.maHang)}`}
+          />
           <div className="flex flex-col">
             <span className="font-semibold text-[#334155] text-[13px] leading-tight">
               {hangHangKhong?.tenHang || 'Hãng hàng không'}
