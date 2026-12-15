@@ -15,7 +15,7 @@ import CancelBookingDialog from '../components/CancelBookingDialog';
  * - Hiển thị số tiền VND và USD do BE trả về khi thanh toán PayPal
  */
 export default function PaymentPage() {
-  const { state, pathname, key: locationKey } = useLocation();
+  const { state, key: locationKey } = useLocation();
   const navigate = useNavigate();
 
   const [pendingList, setPendingList] = useState([]);
@@ -107,6 +107,7 @@ export default function PaymentPage() {
     () => pendingList.filter((item) => selectedIds.includes(item.datChoId)),
     [pendingList, selectedIds]
   );
+  const payRoundTrip = selectedBookings.length === 2;
 
   // Một giao dịch chỉ thanh toán cho một mã, kể cả khi đang tích nhiều đơn.
   const paymentBooking = selectedBookings.find((item) => item.datChoId === paymentBookingId)
@@ -142,6 +143,7 @@ export default function PaymentPage() {
   const isAllSelected = pendingList.length > 0 && selectedIds.length === pendingList.length;
 
   const toggleSelectOne = (datChoId) => {
+    if (processing) return;
     invalidatePreparedPayment();
     setActionError(null);
     setActionNotice(null);
@@ -151,6 +153,7 @@ export default function PaymentPage() {
   };
 
   const toggleSelectAll = () => {
+    if (processing) return;
     invalidatePreparedPayment();
     setActionError(null);
     setActionNotice(null);
@@ -162,6 +165,7 @@ export default function PaymentPage() {
   };
 
   const handleMethodChange = (method) => {
+    if (processing) return;
     setPaymentMethod(method);
     invalidatePreparedPayment();
     setActionError(null);
@@ -217,23 +221,6 @@ export default function PaymentPage() {
     }
   };
 
-  const handleMergeRoundTrip = async () => {
-    if (processing || selectedBookings.length !== 2) return;
-    invalidatePreparedPayment();
-    setProcessing(true);
-    setActionError(null);
-    setActionNotice(null);
-    try {
-      const [first, second] = selectedBookings;
-      const combined = await paymentService.mergeRoundTrip(first.datChoId, second.datChoId);
-      navigate(pathname, { replace: true, state: { preselectDatChoId: combined.id } });
-    } catch (err) {
-      setActionError(err.message || 'Không thể gộp hai mã đặt chỗ.');
-    } finally {
-      setProcessing(false);
-    }
-  };
-
   const handleProceedPayment = async () => {
     if (processing) return;
     if (!paymentBooking) {
@@ -245,13 +232,35 @@ export default function PaymentPage() {
       return;
     }
 
-    const target = paymentBooking;
     const requestId = ++paymentRequest.current;
     setProcessing(true);
     setActionError(null);
     setActionNotice(null);
 
     try {
+      let targetId = paymentBooking.datChoId;
+      if (payRoundTrip) {
+        const [first, second] = selectedBookings;
+        const combined = await paymentService.mergeRoundTrip(first.datChoId, second.datChoId);
+        if (requestId !== paymentRequest.current) return;
+        const outbound = selectedBookings.find((booking) => booking.datChoId === combined?.id);
+        if (!outbound) throw new Error('Máy chủ không trả về đúng mã khứ hồi.');
+
+        targetId = combined.id;
+        const roundTrip = {
+          ...outbound,
+          maDatCho: combined.maDatCho,
+          giaTien: combined.tongGiaBan,
+          tuyenBay: outbound.tuyenBay?.replace('→', '⇄'),
+        };
+        setPendingList((current) => current.flatMap((booking) => {
+          if (booking.datChoId === targetId) return [roundTrip];
+          return selectedIds.includes(booking.datChoId) ? [] : [booking];
+        }));
+        setSelectedIds([targetId]);
+        setPaymentBookingId(targetId);
+      }
+
       const origin = window.location.origin;
       const returnUrl =
         paymentMethod === 'VNPAY'
@@ -259,7 +268,7 @@ export default function PaymentPage() {
           : `${origin}/dat-ve/thanh-toan/ket-qua?phuongThuc=PAYPAL`;
 
       const paymentRes = await paymentService.createPaymentUrl({
-        datChoId: target.datChoId,
+        datChoId: targetId,
         phuongThuc: paymentMethod,
         returnUrl,
       });
@@ -267,7 +276,7 @@ export default function PaymentPage() {
       if (requestId !== paymentRequest.current) return;
 
       if (!paymentRes?.paymentUrl
-          || paymentRes.datChoId !== target.datChoId
+          || paymentRes.datChoId !== targetId
           || paymentRes.phuongThuc !== paymentMethod) {
         setActionError('Máy chủ không trả về đường dẫn cho đơn và phương thức đã chọn.');
         return;
@@ -296,7 +305,7 @@ export default function PaymentPage() {
     window.location.href = vnpayPrepared.paymentUrl;
   };
 
-  const highlightBooking = paymentBooking;
+  const highlightBooking = payRoundTrip ? null : paymentBooking;
 
   return (
     <div className="w-full bg-[#f8fafc] min-h-[calc(100vh-72px)] py-6 px-4 lg:px-8">
@@ -511,14 +520,16 @@ export default function PaymentPage() {
                           : `Đã chọn ${selectedBookings.length} đơn (${selectedBookings.map((b) => b.maDatCho).join(', ')})`}
                     </p>
                     <p className="text-[12px] text-[#64748b] mt-0.5">
-                      {paymentBooking
-                        ? `${paymentBooking.maDatCho} · ${paymentBooking.tuyenBay || ''} · Ngày bay ${formatLocalDate(paymentBooking.ngayBay)}`
-                        : 'Tích mã đặt chỗ ở bảng phía trên để thanh toán'}
+                      {payRoundTrip
+                        ? 'Hai chiều khứ hồi sẽ được thanh toán trong một giao dịch.'
+                        : paymentBooking
+                          ? `${paymentBooking.maDatCho} · ${paymentBooking.tuyenBay || ''} · Ngày bay ${formatLocalDate(paymentBooking.ngayBay)}`
+                          : 'Tích mã đặt chỗ ở bảng phía trên để thanh toán'}
                     </p>
                   </div>
 
                   <div className="text-right">
-                    {paymentBooking ? (
+                    {paymentBooking && !payRoundTrip ? (
                       <p className="text-[24px] font-bold text-[#f97316]">
                         {formatCurrency(paymentBooking.giaTien)}
                       </p>
@@ -528,7 +539,7 @@ export default function PaymentPage() {
                   </div>
                 </div>
 
-                {selectedBookings.length > 1 && (
+                {selectedBookings.length > 2 && (
                   <fieldset className="mt-4" disabled={processing}>
                     <legend className="text-[13px] font-semibold text-[#334155]">Mã đặt chỗ thanh toán lần này</legend>
                     <div className="mt-2 flex flex-wrap gap-3">
@@ -548,15 +559,6 @@ export default function PaymentPage() {
                         </label>
                       ))}
                     </div>
-                    {selectedBookings.length === 2 && (
-                      <button
-                        type="button"
-                        onClick={handleMergeRoundTrip}
-                        className="mt-3 rounded-[8px] border border-[#0284c7] px-3 py-2 text-[13px] font-semibold text-[#0369a1] hover:bg-[#f0f9ff] disabled:opacity-50"
-                      >
-                        Gộp hai chiều để thanh toán chung
-                      </button>
-                    )}
                   </fieldset>
                 )}
 
