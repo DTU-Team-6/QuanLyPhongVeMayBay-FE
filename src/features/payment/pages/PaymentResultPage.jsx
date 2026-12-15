@@ -76,6 +76,9 @@ export default function PaymentResultPage({ isCancelled = false }) {
   const isPending = result?.trangThai === 'CHO_XU_LY';
   const isRefunded = result?.trangThai === 'DA_HOAN_TIEN';
   const awaitingSimulationConfirmation = isVnPaySimulation && isPending && !needsReview;
+  const statusMessage = error || (awaitingSimulationConfirmation
+    ? 'Kiểm tra mã đặt chỗ và số tiền trước khi xác nhận.'
+    : isVnPaySimulation && isSuccess ? '' : result?.thongBao);
 
   const handleConfirmSimulation = async () => {
     if (confirming || !awaitingSimulationConfirmation) return;
@@ -167,14 +170,9 @@ export default function PaymentResultPage({ isCancelled = false }) {
                         : isPending ? `Đang chờ ${result.phuongThuc === 'PAYPAL' ? 'PayPal' : 'VNPay'} xác nhận`
                         : 'Thanh toán không thành công'}
               </h1>
-              {isVnPaySimulation && (
-                <span className="mt-2 inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-                  Thử nghiệm · Không trừ tiền
-                </span>
-              )}
-              {(error || (!awaitingSimulationConfirmation && !(isVnPaySimulation && isSuccess) && result?.thongBao)) && (
+              {statusMessage && (
                 <p role="status" className="text-[13px] text-[#64748b] mt-1">
-                  {error || result.thongBao}
+                  {statusMessage}
                 </p>
               )}
               {awaitingSimulationConfirmation && (
@@ -204,12 +202,6 @@ export default function PaymentResultPage({ isCancelled = false }) {
             </div>
 
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link
-                to="/tai-khoan/lich-su-giao-dich"
-                className="px-5 py-2.5 bg-[#0284c7] text-white text-[13px] font-semibold rounded-[8px] hover:bg-[#0369a1]"
-              >
-                Xem lịch sử giao dịch
-              </Link>
               {awaitingSimulationConfirmation && (
                 <button
                   type="button"
@@ -220,6 +212,14 @@ export default function PaymentResultPage({ isCancelled = false }) {
                   {confirming ? 'Đang xác nhận…' : 'Xác nhận thanh toán'}
                 </button>
               )}
+              <Link
+                to="/tai-khoan/lich-su-giao-dich"
+                className={`px-5 py-2.5 text-[13px] font-semibold rounded-[8px] ${awaitingSimulationConfirmation
+                  ? 'border border-[#cbd5e1] text-[#334155] hover:bg-[#f8fafc]'
+                  : 'bg-[#0284c7] text-white hover:bg-[#0369a1]'}`}
+              >
+                Xem lịch sử giao dịch
+              </Link>
               {isPending && !awaitingSimulationConfirmation && (
                 <button
                   type="button"
@@ -244,6 +244,9 @@ export default function PaymentResultPage({ isCancelled = false }) {
                 Về trang chủ
               </Link>
             </div>
+            {isVnPaySimulation && (
+              <p className="mt-4 text-center text-xs text-[#64748b]">Môi trường thử nghiệm · Không phát sinh giao dịch tiền thật</p>
+            )}
           </div>
         )}
       </div>
