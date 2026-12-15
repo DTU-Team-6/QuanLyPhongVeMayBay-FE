@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { lazy } from 'react';
 import MainLayout from '../components/layout/MainLayout';
+import Loading from '../components/common/Loading';
 import HomePage from '../features/home/pages/HomePage';
 import PlaceholderPage from '../components/common/PlaceholderPage';
 import MyFlightsPage from '../features/my-flights/pages/MyFlightsPage';
@@ -16,6 +17,7 @@ import RegisterPage from '../features/auth/pages/RegisterPage';
 import OAuthCallbackPage from '../features/auth/pages/OAuthCallbackPage';
 import PersonalInfoPage from '../features/account/pages/PersonalInfoPage';
 import ChangePasswordPage from '../features/account/pages/ChangePasswordPage';
+import { useAuth } from '../context/AuthContext';
 
 const AdminDashboardPage = lazy(() => import('../features/admin/pages/AdminDashboardPage'));
 const ReportPage = lazy(() => import('../features/reports/pages/ReportPage'));
@@ -26,12 +28,20 @@ const ReconciliationPage = lazy(() => import('../features/payment/pages/Reconcil
 const AdminNewsListPage = lazy(() => import('../features/news/pages/AdminNewsListPage'));
 const AdminNewsFormPage = lazy(() => import('../features/news/pages/AdminNewsFormPage'));
 
+function StaffReportRoute() {
+  const { loading, user } = useAuth();
+  if (loading) return <Loading message="Đang kiểm tra phiên đăng nhập..." />;
+  if (!user) return <Navigate to="/dang-nhap?next=%2Fquan-ly%2Fbao-cao" replace />;
+  if (user.vaiTro !== 'ADMIN' && user.vaiTro !== 'NHAN_VIEN') return <Navigate to="/" replace />;
+  return <ReportPage inAdminShell />;
+}
+
 export const router = createBrowserRouter([
   { path: '/quan-ly', element: <AdminDashboardPage /> },
   { path: '/admin', element: <Navigate to="/quan-ly" replace /> },
   { path: '/quan-ly/thong-tin', element: <PersonalInfoPage inAdminShell /> },
   { path: '/quan-ly/doi-mat-khau', element: <ChangePasswordPage inAdminShell /> },
-  { path: '/quan-ly/bao-cao', element: <ReportPage inAdminShell /> },
+  { path: '/quan-ly/bao-cao', element: <StaffReportRoute /> },
   { path: '/quan-ly/doi-soat', element: <ReconciliationPage /> },
   { path: '/quan-ly-nhan-vien', element: <EmployeePage /> },
   { path: '/quan-ly-ban-ve', element: <TicketPage /> },
@@ -133,11 +143,11 @@ export const router = createBrowserRouter([
       },
       {
         path: 'bao-cao',
-        element: <ReportPage />,
+        element: <Navigate to="/quan-ly/bao-cao" replace />,
       },
       {
         path: 'thong-ke',
-        element: <ReportPage />,
+        element: <Navigate to="/quan-ly/bao-cao" replace />,
       },
       {
         path: 'dang-nhap',

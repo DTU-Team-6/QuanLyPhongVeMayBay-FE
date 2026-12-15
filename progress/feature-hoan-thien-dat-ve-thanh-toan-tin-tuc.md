@@ -128,3 +128,8 @@
 
 - Luồng đặt khứ hồi dùng API tạo một mã đặt chỗ cho cả hai chiều. Màn hình thanh toán chọn mã mới và dùng tổng tiền do backend trả.
 - Build và 38/38 bài kiểm thử frontend đạt.
+
+### Quyền xem báo cáo
+
+- Chỉ hiển thị báo cáo cho nhân viên và quản trị viên. Hai đường dẫn cũ chuyển về trang có kiểm tra vai trò trước khi tải dữ liệu.
+- Build và 38/38 bài kiểm thử frontend đạt. Đã kiểm tra menu và điều hướng theo vai trò.

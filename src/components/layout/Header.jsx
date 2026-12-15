@@ -72,8 +72,10 @@ export default function Header() {
     { to: '/khuyen-mai', label: 'Tin khuyến mãi' },
     { to: '/gioi-thieu', label: 'Giới thiệu' },
     { to: '/quy-dinh-hanh-ly', label: 'Quy định hành lý' },
-    { to: isStaffOrAdmin ? '/quan-ly/bao-cao' : '/bao-cao', label: 'Thống kê báo cáo' },
   ];
+  if (isStaffOrAdmin) {
+    navLinks.push({ to: '/quan-ly/bao-cao', label: 'Thống kê báo cáo' });
+  }
   const visibleNavLinks = isAuthPage
     ? navLinks.filter((link) => ['/', '/khuyen-mai', '/gioi-thieu', '/quy-dinh-hanh-ly'].includes(link.to))
     : navLinks;
