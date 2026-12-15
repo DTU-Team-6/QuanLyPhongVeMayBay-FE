@@ -47,7 +47,7 @@ export const bookingService = {
   },
 
   async createRoundTrip(chieuDi, hangVeChieuVeId, maYeuCau) {
-    const res = await apiClient('/dat-cho/khu-hoi', {
+    const res = await apiClient('/dat-cho/khu-hoi/thanh-toan-chung', {
       method: 'POST',
       body: JSON.stringify({ chieuDi, hangVeChieuVeId, maYeuCau }),
     });

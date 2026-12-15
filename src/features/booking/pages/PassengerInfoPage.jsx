@@ -247,14 +247,13 @@ export default function PassengerInfoPage() {
         bookingRequest.current = { locationKey, id: state?.maYeuCau ?? newBookingRequestId() };
       }
       const requestId = bookingRequest.current.id;
-      const { bookingDi, bookingVe } = loaiVe === 'roundTrip'
+      const booking = loaiVe === 'roundTrip'
         ? await bookingService.createRoundTrip(request, chuyenVe.hangVeId, requestId)
-        : { bookingDi: await bookingService.createBooking(request, requestId), bookingVe: null };
+        : await bookingService.createBooking(request, requestId);
 
       navigate('/dat-ve/thanh-toan', {
         state: {
-          bookingDi,
-          bookingVe,
+          preselectDatChoId: booking.id,
           chuyenDi,
           chuyenVe,
           soNguoiLon,

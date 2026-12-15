@@ -123,3 +123,8 @@
 - Trang thanh toán chọn cả mã chiều đi và chiều về còn hạn vừa tạo. Truy vấn riêng nếu mã nằm ngoài trang danh sách. Cổng trực tuyến vẫn xử lý từng mã đặt chỗ.
 - Build và 38/38 bài kiểm thử đạt. Đã kiểm tra thêm lựa chọn khứ hồi, một chiều, từ lịch sử và trường hợp một chiều hết hạn.
 - Khi tích nhiều đơn, chọn mã cần thanh toán bằng nút chọn riêng trong phần thanh toán. Đã xác nhận yêu cầu tạo giao dịch chỉ dùng mã đang chọn. Build và 38/38 bài kiểm thử đạt.
+
+### Thanh toán chung cho đơn khứ hồi mới
+
+- Luồng đặt khứ hồi dùng API tạo một mã đặt chỗ cho cả hai chiều. Màn hình thanh toán chọn mã mới và dùng tổng tiền do backend trả.
+- Build và 38/38 bài kiểm thử frontend đạt.
