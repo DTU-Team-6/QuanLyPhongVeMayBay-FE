@@ -1,10 +1,16 @@
-import apiClient from './apiClient';
+import apiClient, { apiClientBlob } from './apiClient';
 
 /**
  * Service gọi API Báo cáo & Thống kê từ Backend Spring Boot
  * Endpoint: /reports và /statistics
  */
 export const reportService = {
+  exportExcel(current, comparison) {
+    return apiClientBlob('/reports/excel', {
+      method: 'POST',
+      body: JSON.stringify({ current, comparison }),
+    });
+  },
   /**
    * Tạo báo cáo chi tiết qua POST /api/v1/reports
    * @param {Object} filter - ReportFilterRequest

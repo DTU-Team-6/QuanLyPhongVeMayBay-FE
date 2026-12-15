@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate, useLocation } from 'react-router-dom';
 import { lazy } from 'react';
 import MainLayout from '../components/layout/MainLayout';
 import Loading from '../components/common/Loading';
@@ -27,13 +27,15 @@ const AdminChatPage = lazy(() => import('../features/chat/pages/AdminChatPage'))
 const ReconciliationPage = lazy(() => import('../features/payment/pages/ReconciliationPage'));
 const AdminNewsListPage = lazy(() => import('../features/news/pages/AdminNewsListPage'));
 const AdminNewsFormPage = lazy(() => import('../features/news/pages/AdminNewsFormPage'));
+const DestinationPage = lazy(() => import('../features/destinations/pages/DestinationPage'));
 
-function StaffReportRoute() {
+function OfficeRoute({ children, adminOnly = false }) {
   const { loading, user } = useAuth();
+  const { pathname } = useLocation();
   if (loading) return <Loading message="Đang kiểm tra phiên đăng nhập..." />;
-  if (!user) return <Navigate to="/dang-nhap?next=%2Fquan-ly%2Fbao-cao" replace />;
-  if (user.vaiTro !== 'ADMIN' && user.vaiTro !== 'NHAN_VIEN') return <Navigate to="/" replace />;
-  return <ReportPage inAdminShell />;
+  if (!user) return <Navigate to={`/dang-nhap?${new URLSearchParams({ next: pathname })}`} replace />;
+  if (user.vaiTro === 'ADMIN' || (!adminOnly && user.vaiTro === 'NHAN_VIEN')) return children;
+  return <Navigate to="/" replace />;
 }
 
 export const router = createBrowserRouter([
@@ -41,7 +43,9 @@ export const router = createBrowserRouter([
   { path: '/admin', element: <Navigate to="/quan-ly" replace /> },
   { path: '/quan-ly/thong-tin', element: <PersonalInfoPage inAdminShell /> },
   { path: '/quan-ly/doi-mat-khau', element: <ChangePasswordPage inAdminShell /> },
-  { path: '/quan-ly/bao-cao', element: <StaffReportRoute /> },
+  { path: '/quan-ly/bao-cao', element: <OfficeRoute><ReportPage inAdminShell /></OfficeRoute> },
+  { path: '/quan-ly/diem-den', element: <OfficeRoute adminOnly><DestinationPage admin /></OfficeRoute> },
+  { path: '/quan-ly/diem-den/them-moi', element: <OfficeRoute adminOnly><DestinationPage admin showCreate /></OfficeRoute> },
   { path: '/quan-ly/doi-soat', element: <ReconciliationPage /> },
   { path: '/quan-ly-nhan-vien', element: <EmployeePage /> },
   { path: '/quan-ly-ban-ve', element: <TicketPage /> },
@@ -81,13 +85,11 @@ export const router = createBrowserRouter([
       },
       {
         path: 'gioi-thieu',
-        element: (
-          <PublicNewsListPage
-            defaultCategory="GIOI_THIEU"
-            title="Giới thiệu phòng vé Vân Việt & Điểm đến"
-            description="Đại lý vé máy bay nội địa và quốc tế uy tín hàng đầu, gợi ý các điểm đến hấp dẫn."
-          />
-        ),
+        element: <DestinationPage introduction />,
+      },
+      {
+        path: 'diem-den',
+        element: <DestinationPage />,
       },
       {
         path: 'quy-dinh-hanh-ly',

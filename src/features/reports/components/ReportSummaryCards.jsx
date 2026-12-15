@@ -48,7 +48,7 @@ export default function ReportSummaryCards({ summary, previousSummary, compareEn
               {revGrowth.percent === null ? '—' : `${revGrowth.isPositive ? '↑' : '↓'} ${Math.abs(revGrowth.percent)}%`}
             </span>
             <span className="text-[#64748b] text-[12px]">
-              {formatCurrency(prevDoanhThu)} kỳ trước
+              {formatCurrency(prevDoanhThu)} kỳ đối chiếu
             </span>
           </div>
         )}
@@ -86,7 +86,7 @@ export default function ReportSummaryCards({ summary, previousSummary, compareEn
               {ticketGrowth.percent === null ? '—' : `${ticketGrowth.isPositive ? '↑' : '↓'} ${Math.abs(ticketGrowth.percent)}%`}
             </span>
             <span className="text-[#64748b] text-[12px]">
-              {prevSoVe.toLocaleString('vi-VN')} vé kỳ trước
+              {prevSoVe.toLocaleString('vi-VN')} vé kỳ đối chiếu
             </span>
           </div>
         )}

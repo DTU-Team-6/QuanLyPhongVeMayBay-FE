@@ -145,3 +145,9 @@
 
 - Chỉ hiển thị báo cáo cho nhân viên và quản trị viên. Hai đường dẫn cũ chuyển về trang có kiểm tra vai trò trước khi tải dữ liệu.
 - Build và 38/38 bài kiểm thử frontend đạt. Đã kiểm tra menu và điều hướng theo vai trò.
+
+### Danh mục điểm đến và kết quả báo cáo
+
+- Trang Giới thiệu và Điểm đến dùng danh mục từ API. Quản trị viên có trang danh sách và biểu mẫu thêm điểm đến.
+- Báo cáo dùng số liệu thật của các khoảng ngày đã chọn, mở kết quả trong hộp thoại và tải tệp Excel. Đóng hộp thoại giữ nguyên bộ lọc.
+- Đạt 37 bài kiểm thử và build. Đã dùng trình duyệt kiểm tra danh mục, form admin, điều hướng khách từ hai đường dẫn báo cáo cũ, popup và bộ lọc kỳ đối chiếu.

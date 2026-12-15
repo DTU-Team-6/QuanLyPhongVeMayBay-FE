@@ -8,6 +8,7 @@ export default function ReportChartView({
   report,
   previousReport,
   compareEnabled = true,
+  mode = 'BOTH',
 }) {
   const items = report?.items || [];
   const summary = report?.summary || {};
@@ -18,11 +19,15 @@ export default function ReportChartView({
 
   // 1. Chuẩn bị dữ liệu cho Biểu đồ đường (Line Chart)
   const lineChartData = useMemo(() => {
-    if (items.length === 0) return { points: [], maxVal: 150, prevPoints: [] };
+    const currentByKey = new Map(items.map((item) => [item.key, item]));
+    const chartItems = compareEnabled
+      ? [...items, ...(previousReport?.items ?? []).filter((item) => !currentByKey.has(item.key))]
+      : items;
+    if (chartItems.length === 0) return { points: [], maxVal: 150, prevPoints: [] };
 
     // Chuyển đơn vị thành triệu đồng để vẽ biểu đồ
-    const rawValues = items.map((it) => Number(it.doanhThu || 0) / 1000000);
-    const prevRawValues = compareEnabled ? items.map(it => (previousByKey.get(it.key) ?? 0) / 1000000) : [];
+    const rawValues = chartItems.map((it) => Number(currentByKey.get(it.key)?.doanhThu ?? 0) / 1000000);
+    const prevRawValues = compareEnabled ? chartItems.map(it => (previousByKey.get(it.key) ?? 0) / 1000000) : [];
 
     // Tìm giá trị lớn nhất để chia tỷ lệ trục Y
     const maxNumber = Math.max(...rawValues, ...prevRawValues, 10);
@@ -30,12 +35,12 @@ export default function ReportChartView({
     const maxVal = Math.ceil(maxNumber / 50) * 50 || 150;
 
     return {
-      labels: items.map((it) => it.label || it.key),
+      labels: chartItems.map((it) => it.label || it.key),
       values: rawValues,
       prevValues: prevRawValues,
       maxVal,
     };
-  }, [items, compareEnabled, previousByKey]);
+  }, [items, compareEnabled, previousByKey, previousReport]);
 
   // 2. Chuẩn bị dữ liệu cho Biểu đồ tròn / donut tỷ trọng hãng
   const airlineShares = useMemo(() => {
@@ -114,7 +119,7 @@ export default function ReportChartView({
     <div className="w-full flex flex-col gap-6">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Khối 1: Biểu đồ đường xu hướng doanh thu */}
-        <div className="lg:col-span-7 bg-white border border-[#e2e8f0] rounded-[12px] p-6 shadow-xs flex flex-col justify-between">
+        {mode !== 'PIE' && <div className={`${mode === 'LINE' ? 'lg:col-span-12' : 'lg:col-span-7'} bg-white border border-[#e2e8f0] rounded-[12px] p-6 shadow-xs flex flex-col justify-between`}>
           <div className="flex flex-col gap-1 mb-4">
             <h3 className="text-[#0f172a] text-[18px] font-semibold">
               Xu hướng doanh thu
@@ -133,7 +138,7 @@ export default function ReportChartView({
             {compareEnabled && (
               <div className="flex items-center gap-2">
                 <span className="w-5 h-[3px] bg-[#cbd5e1] inline-block rounded-xs" />
-                <span className="text-[#334155]">Kỳ trước</span>
+                <span className="text-[#334155]">Kỳ đối chiếu</span>
               </div>
             )}
             <span className="text-[#94a3b8] ml-auto">(triệu VNĐ)</span>
@@ -174,7 +179,7 @@ export default function ReportChartView({
                 );
               })}
 
-              {/* Đường kỳ trước */}
+              {/* Đường kỳ đối chiếu */}
               {compareEnabled && prevPathString && (
                 <path
                   d={prevPathString}
@@ -228,16 +233,16 @@ export default function ReportChartView({
               ))}
             </svg>
           </div>
-        </div>
+        </div>}
 
         {/* Khối 2: Biểu đồ tròn / donut phân bổ tỷ trọng */}
-        <div className="lg:col-span-5 bg-white border border-[#e2e8f0] rounded-[12px] p-6 shadow-xs flex flex-col justify-between">
+        {mode !== 'LINE' && <div className={`${mode === 'PIE' ? 'lg:col-span-12' : 'lg:col-span-5'} bg-white border border-[#e2e8f0] rounded-[12px] p-6 shadow-xs flex flex-col justify-between`}>
           <div className="flex flex-col gap-1 mb-4">
             <h3 className="text-[#0f172a] text-[18px] font-semibold">
               Tỷ trọng doanh thu
             </h3>
             <p className="text-[#64748b] text-[13px]">
-              {compareEnabled ? 'Tỷ trọng kỳ hiện tại và đối chiếu kỳ trước' : 'Tỷ trọng doanh thu kỳ hiện tại'}
+              {compareEnabled ? 'Tỷ trọng kỳ hiện tại và kỳ đối chiếu' : 'Tỷ trọng doanh thu kỳ hiện tại'}
             </p>
           </div>
 
@@ -295,7 +300,7 @@ export default function ReportChartView({
                   <div className="flex flex-col">
                     <span className="text-[#334155] font-semibold">{item.label}</span>
                     <span className="text-[#64748b] text-[11px]">
-                      {formatCurrency(item.amount)}{compareEnabled && ` • Kỳ trước ${formatCurrency(item.prevAmount)}`}
+                      {formatCurrency(item.amount)}{compareEnabled && ` • Kỳ đối chiếu ${formatCurrency(item.prevAmount)}`}
                     </span>
                   </div>
                 </div>
@@ -305,7 +310,7 @@ export default function ReportChartView({
               </div>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Thông báo tổng kết màu xanh theo Figma 186:5945 */}

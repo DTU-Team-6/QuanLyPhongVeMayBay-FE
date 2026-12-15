@@ -11,7 +11,7 @@ export default function ReportTableView({
   previousItems = [],
   compareEnabled = true,
 }) {
-  // Map dữ liệu kỳ trước theo key để tra cứu nhanh
+  // Map dữ liệu kỳ đối chiếu theo key để tra cứu nhanh
   const prevMap = new Map();
   if (Array.isArray(previousItems)) {
     previousItems.forEach((p) => {
@@ -48,7 +48,7 @@ export default function ReportTableView({
                 <th className="py-3 px-4 text-right w-[160px]">Doanh thu</th>
                 {compareEnabled && (
                   <>
-                    <th className="py-3 px-4 text-right w-[160px]">Kỳ trước</th>
+                    <th className="py-3 px-4 text-right w-[160px]">Kỳ đối chiếu</th>
                     <th className="py-3 px-4 text-right w-[140px]">Chênh lệch</th>
                     <th className="py-3 px-4 text-center w-[120px]">Tăng trưởng</th>
                   </>
@@ -105,7 +105,7 @@ export default function ReportTableView({
                       {formatCurrency(item.doanhThu)}
                     </td>
 
-                    {/* Kỳ trước & So sánh */}
+                    {/* Kỳ đối chiếu & So sánh */}
                     {compareEnabled && (
                       <>
                         <td className="py-3.5 px-4 text-right text-[#64748b]">

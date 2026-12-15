@@ -94,6 +94,12 @@ export default function AdminShell({ user: propUser, activeKey = 'news', childre
       icon: <img src={chartIcon} alt="" className="size-[18px] shrink-0" />,
     },
     {
+      key: 'destinations',
+      to: '/quan-ly/diem-den',
+      label: 'Quản lý điểm đến',
+      icon: <img src={planeIcon} alt="" className="size-[18px] shrink-0" />,
+    },
+    {
       key: 'news',
       to: '/quan-ly-tin-tuc',
       label: 'Quản lý tin tức',
@@ -110,9 +116,10 @@ export default function AdminShell({ user: propUser, activeKey = 'news', childre
   ];
 
   // Nhân viên phòng vé không xem Quản lý nhân viên và Chat Admin.
-  const navItems = isStaff
-    ? adminNavItems.filter((item) => item.key !== 'employees' && item.key !== 'chat')
-    : adminNavItems;
+  const navItems = adminNavItems.filter((item) => {
+    if (item.key === 'destinations') return isAdmin;
+    return !isStaff || (item.key !== 'employees' && item.key !== 'chat');
+  });
 
   return (
     <div className="min-h-screen bg-[#f7f9fc] font-['Inter',sans-serif] text-[#172137]">
