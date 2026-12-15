@@ -1,3 +1,5 @@
+import { validateIdentityDocument, validateInternationalPhone } from '../../utils/contactValidation.js';
+
 export const MIN_DATE_OF_BIRTH = '1900-01-01';
 
 function parseLocalDate(value) {
@@ -48,9 +50,10 @@ export function validateRegistration(values, today = new Date()) {
   } else if (!isAdult(values.dateOfBirth, today)) {
     errors.dateOfBirth = 'Chủ tài khoản phải đủ 18 tuổi.';
   }
-  if (!/^\+?[0-9 ]{8,20}$/.test((values.phone || '').trim())) {
-    errors.phone = 'Số điện thoại không đúng định dạng.';
-  }
+  const phoneError = validateInternationalPhone(values.phone, true);
+  if (phoneError) errors.phone = phoneError;
+  const identityError = validateIdentityDocument(values.identityDocument, values.identityType, true);
+  if (identityError) errors.identityDocument = identityError;
 
   return errors;
 }

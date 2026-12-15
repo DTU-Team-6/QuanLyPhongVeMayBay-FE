@@ -51,3 +51,14 @@ test('validateRegistration accepts dates from 1900 while preserving the adult li
   assert.equal(validateRegistration({ ...values, dateOfBirth: '2008-12-01' }, today).dateOfBirth, undefined);
   assert.ok(validateRegistration({ ...values, dateOfBirth: '2008-12-02' }, today).dateOfBirth);
 });
+
+test('đăng ký kiểm tra số quốc tế và loại giấy tờ đã chọn', () => {
+  const values = {
+    password: 'Password1', confirmPassword: 'Password1', dateOfBirth: '1990-01-01',
+    phone: '+84901234567', identityDocument: '123456789012', identityType: 'CCCD',
+  };
+  assert.deepEqual(validateRegistration(values), {});
+  assert.ok(validateRegistration({ ...values, identityType: '' }).identityDocument);
+  assert.ok(validateRegistration({ ...values, identityType: 'CMND' }).identityDocument);
+  assert.ok(validateRegistration({ ...values, phone: '0901234567' }).phone);
+});

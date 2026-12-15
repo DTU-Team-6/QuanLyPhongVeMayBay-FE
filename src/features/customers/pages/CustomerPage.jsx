@@ -28,12 +28,13 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
   function updateFieldError(event) {
     const field = event.target;
     if (!field.name) return;
+    const target = field.name === 'identityType' ? field.form.elements.namedItem('cmndPassport') : field;
     setFieldErrors((previous) => {
-      if (!previous[field.name] && field.name !== 'ngaySinh') return previous;
+      if (!previous[target.name] && target.name !== 'ngaySinh') return previous;
       const next = { ...previous };
-      const message = validateCustomerField(field);
-      if (message) next[field.name] = message;
-      else delete next[field.name];
+      const message = validateCustomerField(target);
+      if (message) next[target.name] = message;
+      else delete next[target.name];
       return next;
     });
   }
@@ -154,18 +155,25 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                   type="tel"
                   name="soDienThoai"
                   defaultValue={customer?.soDienThoai || ''}
-                  maxLength={20}
-                  pattern="\+?[0-9 ]{8,20}"
-                  title="Số điện thoại gồm 8–20 chữ số, khoảng trắng và có thể bắt đầu bằng dấu +"
+                  maxLength={16}
                   aria-invalid={Boolean(fieldErrors.soDienThoai)}
                   aria-describedby={fieldErrors.soDienThoai ? 'customer-phone-error' : undefined}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
-                  placeholder="Nhập số điện thoại"
+                  placeholder="+84901234567"
                 />
                 {fieldErrors.soDienThoai && <span id="customer-phone-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.soDienThoai}</span>}
               </label>
               <label className="block text-xs font-semibold text-[#33435e]">
-                CMND-Passport
+                Loại giấy tờ
+                <select name="identityType" defaultValue="" className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] bg-white px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7]">
+                  <option value="">Chọn loại giấy tờ</option>
+                  <option value="CMND">CMND</option>
+                  <option value="CCCD">CCCD</option>
+                  <option value="PASSPORT">Hộ chiếu</option>
+                </select>
+              </label>
+              <label className="block text-xs font-semibold text-[#33435e]">
+                Số giấy tờ
                 <input
                   name="cmndPassport"
                   defaultValue={customer?.cmndPassport || ''}

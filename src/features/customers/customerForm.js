@@ -1,4 +1,5 @@
 import { isAdult } from '../auth/authValidation.js';
+import { validateIdentityDocument, validateInternationalPhone } from '../../utils/contactValidation.js';
 
 export function validateCustomerBirthDate(date, today = new Date()) {
   if (!date) return 'Vui lòng nhập ngày sinh.';
@@ -11,6 +12,8 @@ export function validateCustomerField(field) {
     if (validity.badInput) return 'Ngày sinh không hợp lệ.';
     return validateCustomerBirthDate(value);
   }
+  if (name === 'soDienThoai') return validateInternationalPhone(value);
+  if (name === 'cmndPassport') return validateIdentityDocument(value, field.form?.elements.namedItem('identityType')?.value);
   if (validity.valueMissing) {
     return {
       hoTen: 'Vui lòng nhập họ tên.',

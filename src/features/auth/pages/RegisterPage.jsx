@@ -162,6 +162,8 @@ export default function RegisterPage() {
       confirmPassword: values.confirmPassword,
       dateOfBirth: values.dateOfBirth,
       phone: values.phone,
+      identityDocument: values.identityDocument,
+      identityType: values.identityType,
     });
     setErrors(nextErrors);
     setErrorMessage('');
@@ -275,18 +277,26 @@ export default function RegisterPage() {
               name="phone"
               type="tel"
               autoComplete="tel"
-              placeholder="Nhập số điện thoại"
+              placeholder="+84901234567"
               inputMode="tel"
+              maxLength={16}
+              hint="Nhập số quốc tế gồm dấu + và mã quốc gia."
               error={errors.phone}
               onChange={() => clearFieldError('phone')}
             />
+            <SelectField label="Loại giấy tờ *" name="identityType" defaultValue="" onChange={() => clearFieldError('identityDocument')}>
+              <option value="">Chọn loại giấy tờ</option>
+              <option value="CMND">CMND</option>
+              <option value="CCCD">CCCD</option>
+              <option value="PASSPORT">Hộ chiếu</option>
+            </SelectField>
             <Field
-              label="CMND/Hộ chiếu *"
+              label="Số giấy tờ *"
               name="identityDocument"
               autoComplete="off"
               placeholder="Nhập số trên giấy tờ tùy thân"
               maxLength={20}
-              hint="Nhập số giấy tờ trùng khớp với giấy tờ tùy thân khi bay, tối đa 20 ký tự."
+              hint="CMND 9 số, CCCD 12 số; hộ chiếu gồm chữ và số."
               hintClassName="md:hidden"
               error={errors.identityDocument}
               onChange={() => clearFieldError('identityDocument')}
@@ -298,7 +308,7 @@ export default function RegisterPage() {
             </SelectField>
 
             <p className="text-sm leading-relaxed text-[#64748b] md:self-end md:pb-1 md:text-[10px]">
-              <span>Nhập số giấy tờ trùng khớp với giấy tờ tùy thân khi bay, tối đa 20 ký tự.</span>
+              <span>CMND 9 số, CCCD 12 số; hộ chiếu gồm chữ và số, tối đa 20 ký tự.</span>
             </p>
 
             <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-sm leading-relaxed text-[#475569] md:col-span-2 md:gap-1.5 md:pt-0 md:text-[11px]">

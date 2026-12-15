@@ -20,10 +20,22 @@ test('thông báo lỗi hiển thị theo trạng thái hợp lệ của từng 
   assert.equal(validateCustomerField(field('gioiTinh', '', { valueMissing: true })), 'Vui lòng chọn giới tính.');
   assert.equal(validateCustomerField(field('email', '', { valueMissing: true })), 'Vui lòng nhập email.');
   assert.equal(validateCustomerField(field('email', 'sai', { typeMismatch: true })), 'Email không hợp lệ.');
-  assert.match(validateCustomerField(field('soDienThoai', '123', { patternMismatch: true })), /8–20/);
+  assert.match(validateCustomerField(field('soDienThoai', '123', { patternMismatch: true })), /8–15/);
   assert.equal(validateCustomerField(field('soDienThoai', '', { valid: true })), '');
   assert.equal(validateCustomerField(field('ngaySinh', '', { badInput: true })), 'Ngày sinh không hợp lệ.');
   assert.equal(validateCustomerField(field('ngaySinh', '', { valueMissing: true })), 'Vui lòng nhập ngày sinh.');
+});
+
+test('biểu mẫu khách hàng kiểm tra loại giấy tờ được chọn', () => {
+  const field = {
+    name: 'cmndPassport',
+    value: '123456789',
+    validity: { valid: true },
+    form: { elements: { namedItem: () => ({ value: 'CCCD' }) } },
+  };
+  assert.match(validateCustomerField(field), /12 chữ số/);
+  field.form.elements.namedItem = () => ({ value: 'CMND' });
+  assert.equal(validateCustomerField(field), '');
 });
 
 test('thêm khách hàng gửi đúng trường và để Backend đặt giá trị mặc định', () => {

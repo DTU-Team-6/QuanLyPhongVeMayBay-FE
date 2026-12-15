@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { getInitials } from '../../../utils/formatters';
+import { validateIdentityDocument, validateInternationalPhone } from '../../../utils/contactValidation';
 import AccountPageLayout from '../components/AccountPageLayout';
 import { uploadAvatarImage } from '../services/imageUploadService';
 
@@ -11,6 +12,7 @@ function EditPersonalInfo({ user, onClose, onSave }) {
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const isCustomer = user.vaiTro === 'KHACH_HANG';
 
   useEffect(() => {
@@ -34,6 +36,16 @@ function EditPersonalInfo({ user, onClose, onSave }) {
     if (savingRef.current) return;
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
+    const errors = {
+      soDienThoai: validateInternationalPhone(values.soDienThoai),
+      ...(isCustomer && { cmndPassport: validateIdentityDocument(values.cmndPassport, values.identityType) }),
+    };
+    setFieldErrors(errors);
+    const firstInvalid = Object.keys(errors).find((name) => errors[name]);
+    if (firstInvalid) {
+      form.elements.namedItem(firstInvalid)?.focus();
+      return;
+    }
     const payload = {
       hoTen: values.hoTen.trim(),
       soDienThoai: values.soDienThoai.trim() || null,
@@ -112,15 +124,26 @@ function EditPersonalInfo({ user, onClose, onSave }) {
           </label>
           <label className="text-[12px] font-semibold text-[#334155]">
             Số điện thoại
-            <input name="soDienThoai" type="tel" maxLength={20} pattern="[+]?[0-9 ]{8,20}" defaultValue={user?.soDienThoai || ''} className={`${fieldClass} mt-1.5`} />
+            <input name="soDienThoai" type="tel" maxLength={16} placeholder="+84901234567" defaultValue={user?.soDienThoai || ''} aria-invalid={Boolean(fieldErrors.soDienThoai)} aria-describedby={fieldErrors.soDienThoai ? 'profile-phone-error' : undefined} onChange={() => setFieldErrors((previous) => ({ ...previous, soDienThoai: '' }))} className={`${fieldClass} mt-1.5`} />
+            {fieldErrors.soDienThoai && <span id="profile-phone-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.soDienThoai}</span>}
           </label>
           <label className="text-[12px] font-semibold text-[#334155]">
             Địa chỉ
             <input name="diaChi" maxLength={255} defaultValue={user?.diaChi || ''} className={`${fieldClass} mt-1.5`} />
           </label>
-          {isCustomer && <label className="text-[12px] font-semibold text-[#334155] sm:col-span-2">
-            CMND/Hộ chiếu
-            <input name="cmndPassport" maxLength={20} defaultValue={user?.cmndPassport || ''} className={`${fieldClass} mt-1.5`} />
+          {isCustomer && <label className="text-[12px] font-semibold text-[#334155]">
+            Loại giấy tờ
+            <select name="identityType" defaultValue="" onChange={() => setFieldErrors((previous) => ({ ...previous, cmndPassport: '' }))} className={`${fieldClass} mt-1.5`}>
+              <option value="">Chọn loại giấy tờ</option>
+              <option value="CMND">CMND</option>
+              <option value="CCCD">CCCD</option>
+              <option value="PASSPORT">Hộ chiếu</option>
+            </select>
+          </label>}
+          {isCustomer && <label className="text-[12px] font-semibold text-[#334155]">
+            Số giấy tờ
+            <input name="cmndPassport" maxLength={20} defaultValue={user?.cmndPassport || ''} aria-invalid={Boolean(fieldErrors.cmndPassport)} aria-describedby={fieldErrors.cmndPassport ? 'profile-document-error' : undefined} onChange={() => setFieldErrors((previous) => ({ ...previous, cmndPassport: '' }))} className={`${fieldClass} mt-1.5`} />
+            {fieldErrors.cmndPassport && <span id="profile-document-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.cmndPassport}</span>}
           </label>}
           <p className="rounded-[8px] bg-[#e0f2fe] px-4 py-3 text-[12px] text-[#0369a1] sm:col-span-2">
             Họ tên và ngày sinh cần trùng khớp với giấy tờ tùy thân.
