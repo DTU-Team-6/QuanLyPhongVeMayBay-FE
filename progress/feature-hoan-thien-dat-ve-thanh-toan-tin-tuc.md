@@ -132,6 +132,7 @@
 ### QR mô phỏng VNPay
 
 - Hiển thị QR mẫu, số tiền và nút xác nhận ở trang VNPay mô phỏng. Mở trang chỉ lấy trạng thái giao dịch.
+- Rút gọn tiêu đề và nút xác nhận, dùng một nhãn nhỏ để báo giao dịch thử nghiệm không trừ tiền. Build và 38/38 bài kiểm thử đạt.
 - Build và 38/38 bài kiểm thử frontend đạt.
 
 ### Quyền xem báo cáo

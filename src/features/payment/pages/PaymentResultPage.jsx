@@ -163,15 +163,20 @@ export default function PaymentResultPage({ isCancelled = false }) {
                 {isSuccess ? 'Thanh toán thành công'
                   : needsReview ? 'Giao dịch đang được đối soát'
                     : isRefunded ? 'Đã ghi nhận hoàn tiền'
-                      : awaitingSimulationConfirmation ? 'Thanh toán VNPay mô phỏng'
+                      : awaitingSimulationConfirmation ? 'Thanh toán qua VNPay'
                         : isPending ? `Đang chờ ${result.phuongThuc === 'PAYPAL' ? 'PayPal' : 'VNPay'} xác nhận`
                         : 'Thanh toán không thành công'}
               </h1>
-              <p role="status" className="text-[13px] text-[#64748b] mt-1">
-                {error || (awaitingSimulationConfirmation
-                  ? 'Mã QR dùng để thử giao diện và không chuyển tiền thật.'
-                  : result?.thongBao)}
-              </p>
+              {isVnPaySimulation && (
+                <span className="mt-2 inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+                  Thử nghiệm · Không trừ tiền
+                </span>
+              )}
+              {(error || (!awaitingSimulationConfirmation && !(isVnPaySimulation && isSuccess) && result?.thongBao)) && (
+                <p role="status" className="text-[13px] text-[#64748b] mt-1">
+                  {error || result.thongBao}
+                </p>
+              )}
               {awaitingSimulationConfirmation && (
                 <img src={simulationQr} alt="Mã QR VNPay mô phỏng" width="168" height="168" className="mx-auto mt-4 rounded-lg border border-[#e2e8f0]" />
               )}
@@ -212,7 +217,7 @@ export default function PaymentResultPage({ isCancelled = false }) {
                   onClick={handleConfirmSimulation}
                   className="px-5 py-2.5 bg-[#0284c7] text-white text-[13px] font-semibold rounded-[8px] hover:bg-[#0369a1] disabled:opacity-50"
                 >
-                  {confirming ? 'Đang xác nhận…' : 'Xác nhận thanh toán mô phỏng'}
+                  {confirming ? 'Đang xác nhận…' : 'Xác nhận thanh toán'}
                 </button>
               )}
               {isPending && !awaitingSimulationConfirmation && (
