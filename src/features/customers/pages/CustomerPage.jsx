@@ -26,9 +26,8 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
   });
 
   function updateFieldError(event) {
-    const field = event.target;
-    if (!field.name) return;
-    const target = field.name === 'identityType' ? field.form.elements.namedItem('cmndPassport') : field;
+    const target = event.target;
+    if (!target.name) return;
     setFieldErrors((previous) => {
       if (!previous[target.name] && target.name !== 'ngaySinh') return previous;
       const next = { ...previous };
@@ -155,7 +154,7 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                   type="tel"
                   name="soDienThoai"
                   defaultValue={customer?.soDienThoai || ''}
-                  maxLength={16}
+                  maxLength={20}
                   aria-invalid={Boolean(fieldErrors.soDienThoai)}
                   aria-describedby={fieldErrors.soDienThoai ? 'customer-phone-error' : undefined}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
@@ -164,16 +163,7 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                 {fieldErrors.soDienThoai && <span id="customer-phone-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.soDienThoai}</span>}
               </label>
               <label className="block text-xs font-semibold text-[#33435e]">
-                Loại giấy tờ
-                <select name="identityType" defaultValue="" className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] bg-white px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7]">
-                  <option value="">Chọn loại giấy tờ</option>
-                  <option value="CMND">CMND</option>
-                  <option value="CCCD">CCCD</option>
-                  <option value="PASSPORT">Hộ chiếu</option>
-                </select>
-              </label>
-              <label className="block text-xs font-semibold text-[#33435e]">
-                Số giấy tờ
+                CMND / Hộ chiếu
                 <input
                   name="cmndPassport"
                   defaultValue={customer?.cmndPassport || ''}
@@ -181,7 +171,7 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                   aria-invalid={Boolean(fieldErrors.cmndPassport)}
                   aria-describedby={fieldErrors.cmndPassport ? 'customer-document-error' : undefined}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
-                  placeholder="Nhập số giấy tờ"
+                  placeholder="Nhập CMND / Hộ chiếu"
                 />
                 {fieldErrors.cmndPassport && <span id="customer-document-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.cmndPassport}</span>}
               </label>
@@ -248,12 +238,12 @@ function CustomerDisableDialog({ customer, onClose, onConfirm }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#172137]/50 p-4">
       <section role="dialog" aria-modal="true" aria-labelledby="disable-customer-title" className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
-        <h2 id="disable-customer-title" className="text-lg font-bold text-[#172137]">Ngừng hoạt động khách hàng?</h2>
+        <h2 id="disable-customer-title" className="text-lg font-bold text-[#172137]">Khóa tài khoản khách hàng?</h2>
         <p className="mt-3 text-sm text-[#475569]">Tài khoản {customer.hoTen} ({customer.email}) sẽ không thể đăng nhập. Lịch sử đặt chỗ vẫn được giữ lại.</p>
         {error && <p role="alert" className="mt-3 text-sm text-red-700">{error.message}</p>}
         <div className="mt-6 flex justify-end gap-2">
           <button type="button" disabled={saving} onClick={onClose} className="rounded-lg border border-[#c9d7e7] px-4 py-2 text-sm font-semibold disabled:opacity-50">Hủy</button>
-          <button type="button" disabled={saving} onClick={confirm} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">{saving ? 'Đang xử lý...' : 'Xác nhận ngừng'}</button>
+          <button type="button" disabled={saving} onClick={confirm} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">{saving ? 'Đang xử lý...' : 'Xác nhận khóa'}</button>
         </div>
       </section>
     </div>
@@ -271,6 +261,7 @@ export default function CustomerPage() {
   const [appliedSearch, setAppliedSearch] = useState({ field: 'EMAIL', term: '' });
   const [hasSearched, setHasSearched] = useState(false);
   const [page, setPage] = useState(0);
+  const [loadedPage, setLoadedPage] = useState(0);
   const [modalMode, setModalMode] = useState(null);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [notice, setNotice] = useState('');
@@ -280,6 +271,9 @@ export default function CustomerPage() {
 
   const canManage = !authLoading && ['ADMIN', 'NHAN_VIEN'].includes(user?.vaiTro);
   const sessionUserId = useRef(null);
+  const listLoading = useRef(false);
+  const loadedKey = useRef('');
+  const queryKey = JSON.stringify([user?.id, appliedSearch.field, appliedSearch.term]);
   sessionUserId.current = canManage ? user.id : null;
 
   useEffect(() => {
@@ -299,21 +293,40 @@ export default function CustomerPage() {
   }, [notice]);
 
   useEffect(() => {
-    if (!canManage) return undefined;
+    if (!canManage) {
+      listLoading.current = false;
+      return undefined;
+    }
     let active = true;
+    listLoading.current = true;
     setLoading(true);
     setError(null);
-    setData(null);
+    if (loadedKey.current !== queryKey) setData(null);
     customerService.list({ keyword: appliedSearch.term, tieuChi: appliedSearch.field, page, size: PAGE_SIZE })
-      .then((result) => { if (active) setData(result); })
-      .catch((requestError) => { if (active) setError(requestError); })
-      .finally(() => { if (active) setLoading(false); });
+      .then((result) => {
+        if (!active) return;
+        loadedKey.current = queryKey;
+        setLoadedPage(page);
+        setData(result);
+      })
+      .catch((requestError) => {
+        if (!active) return;
+        setData(null);
+        setError(requestError);
+      })
+      .finally(() => {
+        if (active) {
+          listLoading.current = false;
+          setLoading(false);
+        }
+      });
     return () => { active = false; };
-  }, [canManage, user?.id, appliedSearch, page, reloadVersion]);
+  }, [canManage, appliedSearch, page, queryKey, reloadVersion]);
 
-  const visibleCustomers = canManage && !loading ? data?.content ?? [] : [];
-  const total = data?.totalElements ?? 0;
-  const start = visibleCustomers.length ? page * PAGE_SIZE + 1 : 0;
+  const visibleData = canManage && loadedKey.current === queryKey ? data : null;
+  const visibleCustomers = visibleData?.content ?? [];
+  const total = visibleData?.totalElements ?? 0;
+  const start = visibleCustomers.length ? loadedPage * PAGE_SIZE + 1 : 0;
   const end = visibleCustomers.length ? start + visibleCustomers.length - 1 : 0;
 
   function search(event) {
@@ -388,18 +401,26 @@ export default function CustomerPage() {
   async function disableCustomer(customer) {
     if (!canManage) throw new Error('Phiên đăng nhập không còn quyền quản lý khách hàng.');
     const requestUserId = sessionUserId.current;
+    let alreadyInactive = false;
     try {
       await customerService.disable(customer.id);
     } catch (requestError) {
-      if (requestUserId === sessionUserId.current && (requestError.code === 'CUSTOMER_NOT_FOUND' || requestError.code === 'CUSTOMER_ALREADY_INACTIVE')) {
+      if (requestUserId === sessionUserId.current && requestError.code === 'CUSTOMER_NOT_FOUND') {
         setReloadVersion((current) => current + 1);
       }
-      throw requestError;
+      if (requestError.status !== 409 || requestError.code !== 'CUSTOMER_ALREADY_INACTIVE') throw requestError;
+      alreadyInactive = true;
     }
     if (requestUserId !== sessionUserId.current) return;
+    setData((current) => current && {
+      ...current,
+      content: current.content.map((item) => item.id === customer.id ? { ...item, trangThai: 0 } : item),
+    });
+    if (listLoading.current) setReloadVersion((current) => current + 1);
     setDisableTarget(null);
-    setNotice(`Đã ngừng hoạt động khách hàng ${customer.hoTen}.`);
-    setReloadVersion((current) => current + 1);
+    setNotice(alreadyInactive
+      ? `Khách hàng ${customer.hoTen} đã bị khóa trước đó.`
+      : `Đã khóa tài khoản khách hàng ${customer.hoTen}.`);
   }
 
   return (
@@ -413,7 +434,7 @@ export default function CustomerPage() {
         <div>
           <h1 className="text-[24px] font-bold tracking-tight text-[#172137]">Quản lý khách hàng</h1>
           <p className="mt-1 text-sm text-[#667895]">Thông tin liên hệ và giấy tờ của khách hàng trong hệ thống.</p>
-          {canManage && hasSearched && data && <div className="mt-3"><span className="rounded-full bg-[#e1f4ff] px-2.5 py-1 text-[11px] font-semibold text-[#0874af]">{total} khách hàng phù hợp</span></div>}
+          {hasSearched && visibleData && <div className="mt-3"><span className="rounded-full bg-[#e1f4ff] px-2.5 py-1 text-[11px] font-semibold text-[#0874af]">{total} khách hàng phù hợp</span></div>}
         </div>
         <button type="button" disabled={!canManage || loadingDetail} onClick={openCreateModal} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0284c7] px-4 text-xs font-semibold text-white hover:bg-[#0369a1] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]">
           <img src={plusIcon} alt="" className="size-4" />
@@ -457,17 +478,17 @@ export default function CustomerPage() {
       </form>
 
       <div className="overflow-x-auto rounded-xl border border-[#dce5ef] bg-white">
-        <table className="w-full min-w-[980px] border-collapse text-left text-xs">
+        <table aria-busy={loading} className={`w-full min-w-[980px] border-collapse text-left text-xs transition-opacity ${loading && visibleData ? 'opacity-60' : ''}`}>
           <thead className="bg-[#f0f4f8] text-[10px] font-semibold text-[#637692]">
             <tr>
-              {['STT', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Email', 'SĐT', 'CMND-Passport', 'Trạng thái', 'Thao tác'].map((title) => (
+              {['STT', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Email', 'SĐT', 'CMND / Hộ chiếu', 'Trạng thái', 'Thao tác'].map((title) => (
                 <th key={title} scope="col" className="whitespace-nowrap px-3 py-3">{title}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {visibleCustomers.map((customer, index) => (
-              <tr key={customer.id} className="border-t border-[#e1e8f0] text-[#354660] hover:bg-[#f7fbfe]">
+              <tr key={customer.id} className={`border-t border-[#e1e8f0] text-[#354660] hover:bg-[#f7fbfe] ${customer.trangThai === 0 ? 'opacity-60' : ''}`}>
                 <td className="px-3 py-3 text-[#72839c]">{start + index}</td>
                 <td className="whitespace-nowrap px-3 py-3 font-semibold">{customer.hoTen}</td>
                 <td className="whitespace-nowrap px-3 py-3">{formatDate(customer.ngaySinh)}</td>
@@ -476,19 +497,19 @@ export default function CustomerPage() {
                 <td className="whitespace-nowrap px-3 py-3">{customer.soDienThoai || '—'}</td>
                 <td className="whitespace-nowrap px-3 py-3">{customer.cmndPassport || '—'}</td>
                 <td className={`whitespace-nowrap px-3 py-3 ${customer.trangThai === 0 ? 'text-red-700' : customer.trangThai === 1 ? 'text-green-700' : ''}`}>
-                  {customer.trangThai === 0 ? 'Ngừng hoạt động' : customer.trangThai === 1 ? 'Hoạt động' : 'Không rõ'}
+                  {customer.trangThai === 0 ? 'Đã khóa' : customer.trangThai === 1 ? 'Hoạt động' : 'Không rõ'}
                 </td>
                 <td className="px-3 py-3">
-                  <button type="button" disabled={loadingDetail || customer.trangThai !== 1} onClick={() => openEditModal(customer)} className="font-semibold text-[#0284c7] hover:underline disabled:cursor-not-allowed disabled:opacity-50">
+                  <button type="button" disabled={loading || loadingDetail || customer.trangThai !== 1} onClick={() => openEditModal(customer)} className="font-semibold text-[#0284c7] hover:underline disabled:cursor-not-allowed disabled:opacity-50">
                     Sửa
                   </button>
-                  <button type="button" disabled={loadingDetail || customer.trangThai !== 1} onClick={() => { setNotice(''); setActionError(null); setDisableTarget(customer); }} aria-label={`Ngừng hoạt động ${customer.hoTen}`} className="ml-3 whitespace-nowrap font-semibold text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50">
-                    Ngừng hoạt động
+                  <button type="button" disabled={loading || loadingDetail || customer.trangThai !== 1 || customer.id === user?.id} onClick={() => { setNotice(''); setActionError(null); setDisableTarget(customer); }} aria-label={`Khóa tài khoản ${customer.hoTen}`} className="ml-3 whitespace-nowrap font-semibold text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50">
+                    Khóa
                   </button>
                 </td>
               </tr>
             ))}
-            {canManage && !loading && !error && data && visibleCustomers.length === 0 && (
+            {!loading && !error && visibleData && visibleCustomers.length === 0 && (
               <tr>
                 <td colSpan="9" className="px-4 py-12 text-center text-sm text-[#667895]">
                   Không tìm thấy khách hàng phù hợp. Hãy thử từ khóa khác.
@@ -497,18 +518,18 @@ export default function CustomerPage() {
             )}
           </tbody>
         </table>
-        {(authLoading || (canManage && loading)) && <div role="status" className="p-12 text-center text-sm text-[#667895]">Đang tải danh sách khách hàng...</div>}
+        {(authLoading || (canManage && loading && !visibleData)) && <div role="status" className="p-12 text-center text-sm text-[#667895]">Đang tải danh sách khách hàng...</div>}
         {canManage && !loading && error && <div role="alert" className="p-12 text-center text-sm"><p className="font-semibold">Không tải được danh sách khách hàng</p><p className="mt-2 text-[#667895]">{error.message}</p><button type="button" onClick={() => setReloadVersion((current) => current + 1)} className="mt-4 rounded-lg bg-[#0284c7] px-4 py-2 font-semibold text-white">Thử lại</button></div>}
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#667895]">
-        <span>{canManage && data && !loading && `Hiển thị ${start}–${end} trong ${total} bản ghi`}</span>
+        <span>{visibleData && `Hiển thị ${start}–${end} trong ${total} bản ghi`}</span>
         <nav aria-label="Phân trang khách hàng" className="flex items-center gap-1.5">
-          <button type="button" disabled={!canManage || !data || loading || page === 0} onClick={() => setPage((current) => current - 1)} className="rounded-lg border border-[#c9d7e7] px-3 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" disabled={!visibleData || loading || page === 0} onClick={() => setPage((current) => current - 1)} className="rounded-lg border border-[#c9d7e7] px-3 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-50">
             Trước
           </button>
-          {canManage && data && <span aria-current="page" className="rounded-lg bg-[#0284c7] px-3 py-2 font-semibold text-white">{page + 1}</span>}
-          <button type="button" disabled={!canManage || !data || loading || page >= data.totalPages - 1} onClick={() => setPage((current) => current + 1)} className="rounded-lg border border-[#c9d7e7] px-3 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-50">
+          {visibleData && <span aria-current="page" className="rounded-lg bg-[#0284c7] px-3 py-2 font-semibold text-white">{loadedPage + 1}</span>}
+          <button type="button" disabled={!visibleData || loading || page >= visibleData.totalPages - 1} onClick={() => setPage((current) => current + 1)} className="rounded-lg border border-[#c9d7e7] px-3 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-50">
             Sau
           </button>
         </nav>

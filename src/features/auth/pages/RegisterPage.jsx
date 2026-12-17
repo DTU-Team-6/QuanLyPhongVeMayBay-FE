@@ -163,7 +163,6 @@ export default function RegisterPage() {
       dateOfBirth: values.dateOfBirth,
       phone: values.phone,
       identityDocument: values.identityDocument,
-      identityType: values.identityType,
     });
     setErrors(nextErrors);
     setErrorMessage('');
@@ -279,25 +278,18 @@ export default function RegisterPage() {
               autoComplete="tel"
               placeholder="+84901234567"
               inputMode="tel"
-              maxLength={16}
-              hint="Nhập số quốc tế gồm dấu + và mã quốc gia."
+              maxLength={20}
+              hint="Nhập số Việt Nam hoặc số quốc tế bắt đầu bằng +."
               error={errors.phone}
               onChange={() => clearFieldError('phone')}
             />
-            <SelectField label="Loại giấy tờ *" name="identityType" defaultValue="" onChange={() => clearFieldError('identityDocument')}>
-              <option value="">Chọn loại giấy tờ</option>
-              <option value="CMND">CMND</option>
-              <option value="CCCD">CCCD</option>
-              <option value="PASSPORT">Hộ chiếu</option>
-            </SelectField>
             <Field
-              label="Số giấy tờ *"
+              label="CMND / Hộ chiếu *"
               name="identityDocument"
               autoComplete="off"
-              placeholder="Nhập số trên giấy tờ tùy thân"
+              placeholder="Nhập CMND / Hộ chiếu"
               maxLength={20}
-              hint="CMND 9 số, CCCD 12 số; hộ chiếu gồm chữ và số."
-              hintClassName="md:hidden"
+              hint="CMND / Hộ chiếu gồm 6–20 chữ và số, không có khoảng trắng hay ký tự đặc biệt."
               error={errors.identityDocument}
               onChange={() => clearFieldError('identityDocument')}
             />
@@ -306,10 +298,6 @@ export default function RegisterPage() {
               {nationalities.map(([flag, name]) => <option key={name} value={name}>{flag} {name}</option>)}
               <option value="Khác">Khác</option>
             </SelectField>
-
-            <p className="text-sm leading-relaxed text-[#64748b] md:self-end md:pb-1 md:text-[10px]">
-              <span>CMND 9 số, CCCD 12 số; hộ chiếu gồm chữ và số, tối đa 20 ký tự.</span>
-            </p>
 
             <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-sm leading-relaxed text-[#475569] md:col-span-2 md:gap-1.5 md:pt-0 md:text-[11px]">
               <input required type="checkbox" name="acceptTerms" className="mt-0.5 size-4 shrink-0 accent-[#0284c7] md:size-3.5" />

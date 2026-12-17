@@ -26,16 +26,14 @@ test('thông báo lỗi hiển thị theo trạng thái hợp lệ của từng 
   assert.equal(validateCustomerField(field('ngaySinh', '', { valueMissing: true })), 'Vui lòng nhập ngày sinh.');
 });
 
-test('biểu mẫu khách hàng kiểm tra loại giấy tờ được chọn', () => {
-  const field = {
-    name: 'cmndPassport',
-    value: '123456789',
-    validity: { valid: true },
-    form: { elements: { namedItem: () => ({ value: 'CCCD' }) } },
-  };
-  assert.match(validateCustomerField(field), /12 chữ số/);
-  field.form.elements.namedItem = () => ({ value: 'CMND' });
-  assert.equal(validateCustomerField(field), '');
+test('giấy tờ khách hàng tùy chọn, nếu nhập phải gồm 6–20 chữ và số', () => {
+  const field = (value) => ({ name: 'cmndPassport', value, validity: { valid: true } });
+  for (const value of ['', '  ', 'ABC123', '  a12345  ', 'A'.repeat(20)]) {
+    assert.equal(validateCustomerField(field(value)), '', value);
+  }
+  for (const value of ['12345', 'A'.repeat(21), 'ABC 123', 'ABC-123', 'ẤBC123']) {
+    assert.match(validateCustomerField(field(value)), /6–20/, value);
+  }
 });
 
 test('thêm khách hàng gửi đúng trường và để Backend đặt giá trị mặc định', () => {

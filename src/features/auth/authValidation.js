@@ -52,7 +52,7 @@ export function validateRegistration(values, today = new Date()) {
   }
   const phoneError = validateInternationalPhone(values.phone, true);
   if (phoneError) errors.phone = phoneError;
-  const identityError = validateIdentityDocument(values.identityDocument, values.identityType, true);
+  const identityError = validateIdentityDocument(values.identityDocument, true);
   if (identityError) errors.identityDocument = identityError;
 
   return errors;

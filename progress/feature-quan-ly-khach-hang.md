@@ -2,26 +2,27 @@
 
 ## Task hiện tại
 
-- Kiểm tra số điện thoại, giấy tờ và xem chi tiết giao dịch.
+- Kiểm tra số điện thoại và giấy tờ.
 - Nhánh FE: `feature/quan-ly-khach-hang`.
-- Cập nhật: 2026-12-15.
+- Cập nhật: 2026-12-17.
 
 ## Đã xong
 
-- Bổ sung kiểm tra số quốc tế và loại giấy tờ ở đăng ký, hồ sơ và quản lý khách hàng. Số điện thoại tùy chọn vẫn có thể để trống; loại giấy tờ chỉ dùng ở FE, không lưu vào BE.
-- Kiểm tra 12 test chọn lọc và build FE thành công; thử giao diện đăng ký trên trình duyệt với số điện thoại sai, thiếu loại giấy tờ và CCCD sai độ dài. Chưa thử lưu hồ sơ hoặc khách hàng với BE thật.
+- Kiểm tra số điện thoại Việt Nam hoặc quốc tế và giấy tờ 6–20 chữ/số ở đăng ký, hồ sơ và quản lý khách hàng. Giấy tờ bắt buộc khi đăng ký, tùy chọn ở hồ sơ và quản lý khách hàng.
+- Khi khóa khách hàng nhận `CUSTOMER_NOT_FOUND`, hiển thị lỗi và tải lại danh sách. Đã kiểm tra trên trình duyệt với API giả lập.
+- Kiểm tra 12 test chọn lọc và build FE thành công. Chưa thử lưu hồ sơ hoặc khách hàng với BE thật.
 
 ## Đang dở
 
-- Chi tiết giao dịch: BE hiện có API danh sách nhưng chưa có API trả đầy đủ thông tin chuyến bay và hành khách. Người dùng đồng ý bổ sung BE trên nhánh mới từ nhánh BE hiện tại.
+- Đã bỏ phần chi tiết giao dịch theo yêu cầu của người dùng.
 - Các thay đổi khôi phục phiên từ công việc trước còn chưa commit ở `src/context/AuthContext.jsx` và `agents-docs/fe/02-ket-noi-backend.md`, không thuộc commit kiểm tra thông tin.
+- Tiếp tục đổi nhãn giấy tờ, chuẩn hóa số điện thoại ở BE và giới hạn nhịp thử lại phiên.
 
 ## Việc tiếp theo
 
-1. Kiểm tra dữ liệu đặt chỗ, quyền sở hữu và thiết kế API chi tiết ở BE.
-2. Kết nối màn hình chi tiết giao dịch ở FE, kiểm thử và commit riêng.
+1. Kiểm thử lưu hồ sơ và khách hàng với BE thật khi có môi trường phù hợp.
 
 ## Quyết định đã chốt
 
-- Số điện thoại: dấu `+` và 8–15 chữ số, chữ số đầu khác 0, không có khoảng trắng.
-- CMND 9 số, CCCD 12 số hoặc hộ chiếu chữ và số tối đa 20 ký tự; người dùng chọn lại loại giấy tờ khi sửa.
+- Số điện thoại: số Việt Nam 10 chữ số bắt đầu bằng `0`, hoặc số quốc tế bắt đầu bằng `+` và 8–15 chữ số; cho phép dấu cách theo quy tắc FE.
+- Giấy tờ: 6–20 chữ và số, không chọn loại.

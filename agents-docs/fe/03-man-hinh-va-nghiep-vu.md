@@ -11,10 +11,11 @@ Phân quyền hiển thị theo vai trò `ADMIN`, `NHAN_VIEN`, `KHACH_HANG`. Ẩ
 
 ## Quy tắc nghiệp vụ liên quan đến giao diện
 
+- Khi khóa tài khoản, chờ BE xác nhận trước khi cập nhật dòng; riêng lỗi 409 `CUSTOMER_ALREADY_INACTIVE` hoặc `EMPLOYEE_ALREADY_INACTIVE` được đồng bộ như tài khoản đã khóa. Các lỗi khác giữ nguyên dòng và hiển thị lỗi. Danh sách nhân viên hiện chỉ gồm tài khoản hoạt động nên bỏ dòng đã khóa; danh sách khách hàng giữ dòng và đánh dấu đã khóa.
 - Màn hình đăng ký và đăng nhập gọi API BE qua `authService.js`; đăng nhập cập nhật `AuthContext`, đăng ký chuyển người dùng sang đăng nhập sau khi tạo tài khoản. Không lưu mật khẩu hoặc token vào `localStorage`/`sessionStorage`.
 - Sau khi đăng ký hoặc đăng xuất thành công, hiển thị thông báo tại trang đăng nhập; nếu đăng xuất thất bại, hiển thị lỗi và giữ phiên hiện tại.
 - Tùy chọn ghi nhớ dùng cookie HttpOnly do BE cấp, không lưu token hoặc mật khẩu ở FE. Không chọn thì cookie là cookie phiên trình duyệt.
-- Ở đăng ký, hồ sơ cá nhân và quản lý khách hàng, số điện thoại nhập theo dạng quốc tế: dấu `+` và 8–15 chữ số, chữ số đầu khác 0. Khi nhập số giấy tờ, chọn CMND (9 số), CCCD (12 số) hoặc hộ chiếu (chữ và số, tối đa 20 ký tự); loại giấy tờ chỉ dùng để kiểm tra, không được lưu ở BE. Trường không bắt buộc vẫn có thể để trống.
+- Ở đăng ký, hồ sơ cá nhân và quản lý khách hàng, số điện thoại là số Việt Nam gồm `0` và 9 chữ số hoặc số quốc tế gồm dấu `+` và 8–15 chữ số, chữ số đầu khác 0. Cho phép dấu cách trừ ngay sau dấu `+`, tối đa 20 ký tự; gửi nguyên số đã bỏ khoảng trắng đầu/cuối. Giấy tờ gồm 6–20 chữ và số, không chọn loại; bắt buộc khi đăng ký, tùy chọn ở hồ sơ cá nhân và quản lý khách hàng.
 - Đăng nhập Google/Facebook đã nối luồng OAuth; người dùng đã thử đăng nhập thật thành công trên môi trường phát triển. OAuth dùng cookie phiên, không áp dụng lựa chọn ghi nhớ.
 - **Không hiển thị `gia_goc` (giá mua từ hãng) cho khách hàng và không đưa lên vé in.** Chỉ màn hình của nhân viên/admin được thấy, và chỉ khi backend trả về.
 - Tiền hiển thị đúng định dạng và đơn vị tiền tệ do backend trả (`tien_te`). Không tự tính lại tổng tiền ở frontend rồi gửi lên, tổng tiền do backend tính.

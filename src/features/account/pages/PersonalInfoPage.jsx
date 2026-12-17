@@ -38,7 +38,7 @@ function EditPersonalInfo({ user, onClose, onSave }) {
     const values = Object.fromEntries(new FormData(form));
     const errors = {
       soDienThoai: validateInternationalPhone(values.soDienThoai),
-      ...(isCustomer && { cmndPassport: validateIdentityDocument(values.cmndPassport, values.identityType) }),
+      ...(isCustomer && { cmndPassport: validateIdentityDocument(values.cmndPassport) }),
     };
     setFieldErrors(errors);
     const firstInvalid = Object.keys(errors).find((name) => errors[name]);
@@ -124,7 +124,7 @@ function EditPersonalInfo({ user, onClose, onSave }) {
           </label>
           <label className="text-[12px] font-semibold text-[#334155]">
             Số điện thoại
-            <input name="soDienThoai" type="tel" maxLength={16} placeholder="+84901234567" defaultValue={user?.soDienThoai || ''} aria-invalid={Boolean(fieldErrors.soDienThoai)} aria-describedby={fieldErrors.soDienThoai ? 'profile-phone-error' : undefined} onChange={() => setFieldErrors((previous) => ({ ...previous, soDienThoai: '' }))} className={`${fieldClass} mt-1.5`} />
+            <input name="soDienThoai" type="tel" maxLength={20} placeholder="+84901234567" defaultValue={user?.soDienThoai || ''} aria-invalid={Boolean(fieldErrors.soDienThoai)} aria-describedby={fieldErrors.soDienThoai ? 'profile-phone-error' : undefined} onChange={() => setFieldErrors((previous) => ({ ...previous, soDienThoai: '' }))} className={`${fieldClass} mt-1.5`} />
             {fieldErrors.soDienThoai && <span id="profile-phone-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.soDienThoai}</span>}
           </label>
           <label className="text-[12px] font-semibold text-[#334155]">
@@ -132,16 +132,7 @@ function EditPersonalInfo({ user, onClose, onSave }) {
             <input name="diaChi" maxLength={255} defaultValue={user?.diaChi || ''} className={`${fieldClass} mt-1.5`} />
           </label>
           {isCustomer && <label className="text-[12px] font-semibold text-[#334155]">
-            Loại giấy tờ
-            <select name="identityType" defaultValue="" onChange={() => setFieldErrors((previous) => ({ ...previous, cmndPassport: '' }))} className={`${fieldClass} mt-1.5`}>
-              <option value="">Chọn loại giấy tờ</option>
-              <option value="CMND">CMND</option>
-              <option value="CCCD">CCCD</option>
-              <option value="PASSPORT">Hộ chiếu</option>
-            </select>
-          </label>}
-          {isCustomer && <label className="text-[12px] font-semibold text-[#334155]">
-            Số giấy tờ
+            CMND / Hộ chiếu
             <input name="cmndPassport" maxLength={20} defaultValue={user?.cmndPassport || ''} aria-invalid={Boolean(fieldErrors.cmndPassport)} aria-describedby={fieldErrors.cmndPassport ? 'profile-document-error' : undefined} onChange={() => setFieldErrors((previous) => ({ ...previous, cmndPassport: '' }))} className={`${fieldClass} mt-1.5`} />
             {fieldErrors.cmndPassport && <span id="profile-document-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.cmndPassport}</span>}
           </label>}

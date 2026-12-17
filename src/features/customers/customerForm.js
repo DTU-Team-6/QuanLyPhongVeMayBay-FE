@@ -13,7 +13,7 @@ export function validateCustomerField(field) {
     return validateCustomerBirthDate(value);
   }
   if (name === 'soDienThoai') return validateInternationalPhone(value);
-  if (name === 'cmndPassport') return validateIdentityDocument(value, field.form?.elements.namedItem('identityType')?.value);
+  if (name === 'cmndPassport') return validateIdentityDocument(value);
   if (validity.valueMissing) {
     return {
       hoTen: 'Vui lòng nhập họ tên.',
