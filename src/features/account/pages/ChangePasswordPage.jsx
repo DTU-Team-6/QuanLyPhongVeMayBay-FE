@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import AccountPageLayout from '../components/AccountPageLayout';
 import authService from '../../../services/authService';
 
@@ -47,10 +48,11 @@ function PasswordField({ label, name, value, onChange, error, disabled }) {
 }
 
 export default function ChangePasswordPage({ inAdminShell = false }) {
+  const location = useLocation();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(() => location.state?.message || '');
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const passwordConditions = [
@@ -74,11 +76,6 @@ export default function ChangePasswordPage({ inAdminShell = false }) {
     setConfirmation('');
     setNotice('');
     setErrorMessage('');
-  };
-
-  const handleForgotPassword = () => {
-    setErrorMessage('');
-    setNotice('Chức năng quên mật khẩu chưa được kết nối API. Hiện bạn chưa thể đặt lại mật khẩu tại đây.');
   };
 
   const handleSubmit = async (event) => {
@@ -142,14 +139,14 @@ export default function ChangePasswordPage({ inAdminShell = false }) {
               }}
               disabled={isSubmitting}
             />
-            <button
-              type="button"
-              onClick={handleForgotPassword}
-              disabled={isSubmitting}
-              className="mt-2 text-[12px] font-semibold text-[#0284c7] hover:text-[#0369a1] disabled:cursor-wait disabled:opacity-70"
+            <Link
+              to="/quen-mat-khau"
+              aria-disabled={isSubmitting}
+              onClick={(event) => { if (isSubmitting) event.preventDefault(); }}
+              className={`mt-2 text-[12px] font-semibold text-[#0284c7] hover:text-[#0369a1] ${isSubmitting ? 'cursor-wait opacity-70' : ''}`}
             >
               Quên mật khẩu?
-            </button>
+            </Link>
           </div>
           <div>
             <PasswordField

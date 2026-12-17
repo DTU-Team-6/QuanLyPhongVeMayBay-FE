@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { getInitials } from '../../../utils/formatters';
+import { validateIdentityDocument, validateInternationalPhone } from '../../../utils/contactValidation';
 import AccountPageLayout from '../components/AccountPageLayout';
 import { uploadAvatarImage } from '../services/imageUploadService';
 
@@ -11,6 +12,7 @@ function EditPersonalInfo({ user, onClose, onSave }) {
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const isCustomer = user.vaiTro === 'KHACH_HANG';
 
   useEffect(() => {
@@ -34,6 +36,16 @@ function EditPersonalInfo({ user, onClose, onSave }) {
     if (savingRef.current) return;
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
+    const errors = {
+      soDienThoai: validateInternationalPhone(values.soDienThoai),
+      ...(isCustomer && { cmndPassport: validateIdentityDocument(values.cmndPassport) }),
+    };
+    setFieldErrors(errors);
+    const firstInvalid = Object.keys(errors).find((name) => errors[name]);
+    if (firstInvalid) {
+      form.elements.namedItem(firstInvalid)?.focus();
+      return;
+    }
     const payload = {
       hoTen: values.hoTen.trim(),
       soDienThoai: values.soDienThoai.trim() || null,
@@ -112,15 +124,17 @@ function EditPersonalInfo({ user, onClose, onSave }) {
           </label>
           <label className="text-[12px] font-semibold text-[#334155]">
             Số điện thoại
-            <input name="soDienThoai" type="tel" maxLength={20} pattern="[+]?[0-9 ]{8,20}" defaultValue={user?.soDienThoai || ''} className={`${fieldClass} mt-1.5`} />
+            <input name="soDienThoai" type="tel" maxLength={20} placeholder="+84901234567" defaultValue={user?.soDienThoai || ''} aria-invalid={Boolean(fieldErrors.soDienThoai)} aria-describedby={fieldErrors.soDienThoai ? 'profile-phone-error' : undefined} onChange={() => setFieldErrors((previous) => ({ ...previous, soDienThoai: '' }))} className={`${fieldClass} mt-1.5`} />
+            {fieldErrors.soDienThoai && <span id="profile-phone-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.soDienThoai}</span>}
           </label>
           <label className="text-[12px] font-semibold text-[#334155]">
             Địa chỉ
             <input name="diaChi" maxLength={255} defaultValue={user?.diaChi || ''} className={`${fieldClass} mt-1.5`} />
           </label>
-          {isCustomer && <label className="text-[12px] font-semibold text-[#334155] sm:col-span-2">
-            CMND/Hộ chiếu
-            <input name="cmndPassport" maxLength={20} defaultValue={user?.cmndPassport || ''} className={`${fieldClass} mt-1.5`} />
+          {isCustomer && <label className="text-[12px] font-semibold text-[#334155]">
+            CCCD / Hộ chiếu
+            <input name="cmndPassport" maxLength={20} defaultValue={user?.cmndPassport || ''} aria-invalid={Boolean(fieldErrors.cmndPassport)} aria-describedby={fieldErrors.cmndPassport ? 'profile-document-error' : undefined} onChange={() => setFieldErrors((previous) => ({ ...previous, cmndPassport: '' }))} className={`${fieldClass} mt-1.5`} />
+            {fieldErrors.cmndPassport && <span id="profile-document-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.cmndPassport}</span>}
           </label>}
           <p className="rounded-[8px] bg-[#e0f2fe] px-4 py-3 text-[12px] text-[#0369a1] sm:col-span-2">
             Họ tên và ngày sinh cần trùng khớp với giấy tờ tùy thân.
@@ -176,6 +190,7 @@ export default function PersonalInfoPage({ inAdminShell = false }) {
   const handleSave = async (profile) => {
     await updatePersonalInfo(profile);
     setEditingUserId(null);
+    setAvatarNotice('');
     setNotice('Cập nhật thông tin cá nhân thành công.');
   };
   const handleAvatarChange = async (event) => {
@@ -183,6 +198,7 @@ export default function PersonalInfoPage({ inAdminShell = false }) {
     event.target.value = '';
     if (!file || avatarUploadingRef.current) return;
 
+    setNotice('');
     setAvatarError('');
     setAvatarNotice('');
     avatarUploadingRef.current = true;
@@ -198,6 +214,7 @@ export default function PersonalInfoPage({ inAdminShell = false }) {
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = '';
       setAvatarPreview('');
+      setNotice('');
       setAvatarNotice(
         result.oldAvatarCleanupStatus === 'FAILED' || result.oldAvatarCleanupStatus === 'LEGACY_NOT_TRACKED'
           ? 'Đã cập nhật ảnh đại diện. Ảnh cũ không được xóa tự động.'
@@ -225,7 +242,7 @@ export default function PersonalInfoPage({ inAdminShell = false }) {
     ['Email', user?.email],
     ['Số điện thoại', user?.soDienThoai],
     ['Địa chỉ', user?.diaChi],
-    ...(user?.vaiTro === 'KHACH_HANG' ? [['CMND/Hộ chiếu', user?.cmndPassport]] : []),
+    ...(user?.vaiTro === 'KHACH_HANG' ? [['CCCD / Hộ chiếu', user?.cmndPassport]] : []),
   ];
 
   return (
@@ -255,7 +272,11 @@ export default function PersonalInfoPage({ inAdminShell = false }) {
           </div>
           <button
             type="button"
-            onClick={() => avatarInputRef.current?.click()}
+            onClick={() => {
+              setNotice('');
+              setAvatarNotice('');
+              avatarInputRef.current?.click();
+            }}
             disabled={loading || profileLoading || avatarUploading || !user}
             className="order-2 ml-auto inline-flex shrink-0 items-center gap-2 rounded-[8px] border border-[#cbd5e1] px-3 py-2 text-[12px] font-semibold text-[#475569] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:order-3 sm:px-4 sm:text-[13px]"
           >
@@ -277,7 +298,7 @@ export default function PersonalInfoPage({ inAdminShell = false }) {
         {avatarUploading && <p role="status" className="pt-4 text-[13px] text-[#64748b]">Đang tải ảnh đại diện...</p>}
         {avatarError && <p role="alert" className="pt-4 text-[13px] text-red-600">{avatarError}</p>}
         {avatarNotice && <p role="status" className="pt-4 text-[13px] text-green-700">{avatarNotice}</p>}
-        {(loading || (user && profileLoading)) && <p role="status" className="pt-4 text-[13px] text-[#64748b]">Đang tải hồ sơ...</p>}
+        {(loading || (user && profileLoading && !Object.hasOwn(user, 'diaChi'))) && <p role="status" className="pt-4 text-[13px] text-[#64748b]">Đang tải hồ sơ...</p>}
         {!loading && !user && <p role="status" className="pt-4 text-[13px] text-[#64748b]">Vui lòng đăng nhập để xem và chỉnh sửa hồ sơ.</p>}
         {profileError && <p role="alert" className="pt-4 text-[13px] text-red-600">{profileError} <button type="button" onClick={() => setRetry((value) => value + 1)} className="underline">Thử lại</button></p>}
         {notice && <p role="status" className="pt-4 text-[13px] text-green-700">{notice}</p>}
@@ -290,7 +311,7 @@ export default function PersonalInfoPage({ inAdminShell = false }) {
           ))}
         </dl>
         <div className="flex justify-end border-t border-[#e2e8f0] pt-4">
-          <button type="button" onClick={() => { setNotice(''); setEditingUserId(user.id); }} disabled={loading || profileLoading || Boolean(profileError) || !user} className="w-full rounded-[8px] border border-[#cbd5e1] px-4 py-2 text-[13px] font-semibold text-[#475569] hover:bg-slate-50 disabled:opacity-50 sm:w-auto">
+          <button type="button" onClick={() => { setNotice(''); setAvatarNotice(''); setEditingUserId(user.id); }} disabled={loading || profileLoading || Boolean(profileError) || !user} className="w-full rounded-[8px] border border-[#cbd5e1] px-4 py-2 text-[13px] font-semibold text-[#475569] hover:bg-slate-50 disabled:opacity-50 sm:w-auto">
             Chỉnh sửa
           </button>
         </div>

@@ -37,3 +37,30 @@ test('validateRegistration reports password and age errors', () => {
   assert.ok(errors.confirmPassword);
   assert.ok(errors.dateOfBirth);
 });
+
+test('validateRegistration accepts dates from 1900 while preserving the adult limit', () => {
+  const values = {
+    password: 'Password1',
+    confirmPassword: 'Password1',
+    phone: '0901234567',
+  };
+  const today = new Date('2026-12-01T03:00:00Z');
+
+  assert.equal(validateRegistration({ ...values, dateOfBirth: '1900-01-01' }, today).dateOfBirth, undefined);
+  assert.equal(validateRegistration({ ...values, dateOfBirth: '1899-12-31' }, today).dateOfBirth, 'Ngày sinh không được trước 01/01/1900.');
+  assert.equal(validateRegistration({ ...values, dateOfBirth: '2008-12-01' }, today).dateOfBirth, undefined);
+  assert.ok(validateRegistration({ ...values, dateOfBirth: '2008-12-02' }, today).dateOfBirth);
+});
+
+test('đăng ký kiểm tra số điện thoại và giấy tờ bắt buộc', () => {
+  const values = {
+    password: 'Password1', confirmPassword: 'Password1', dateOfBirth: '1990-01-01',
+    phone: '+84901234567', identityDocument: '123456789012',
+  };
+  assert.deepEqual(validateRegistration(values), {});
+  assert.equal(validateRegistration({ ...values, identityDocument: 'ABC123' }).identityDocument, undefined);
+  assert.ok(validateRegistration({ ...values, identityDocument: '' }).identityDocument);
+  assert.ok(validateRegistration({ ...values, identityDocument: '12345' }).identityDocument);
+  assert.equal(validateRegistration({ ...values, phone: '0901234567' }).phone, undefined);
+  assert.ok(validateRegistration({ ...values, phone: '' }).phone);
+});

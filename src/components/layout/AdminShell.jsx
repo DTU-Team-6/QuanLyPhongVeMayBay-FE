@@ -24,6 +24,8 @@ export default function AdminShell({ user: propUser, activeKey = 'news', childre
   const isStaff = user?.vaiTro === 'NHAN_VIEN';
   const isStaffOrAdmin = isAdmin || isStaff;
   const roleLabel = isAdmin ? 'Admin' : 'Nhân viên';
+  const workspaceLabel = activeKey === 'tickets' || isStaff ? 'KHÔNG GIAN NHÂN VIÊN' : 'KHÔNG GIAN QUẢN TRỊ';
+  const profileLabel = isAdmin ? 'Thông tin Admin' : 'Thông tin nhân viên';
   const workspaceHome = '/quan-ly';
 
   const handleLogout = async () => {
@@ -60,7 +62,7 @@ export default function AdminShell({ user: propUser, activeKey = 'news', childre
     {
       key: 'profile',
       to: '/quan-ly/thong-tin',
-      label: isStaff ? 'Thông tin tài khoản' : 'Thông tin Admin',
+      label: profileLabel,
       icon: <img src={userIcon} alt="" className="size-[18px] shrink-0" />,
     },
     {
@@ -80,6 +82,12 @@ export default function AdminShell({ user: propUser, activeKey = 'news', childre
       to: '/quan-ly-chat',
       label: 'Chat khách hàng',
       icon: <svg className="size-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l2-3.2A7.5 7.5 0 1 1 20 11.5Z" /></svg>,
+    },
+    {
+      key: 'customers',
+      to: '/quan-ly-khach-hang',
+      label: 'Quản lý khách hàng',
+      icon: <img src={usersIcon} alt="" className="size-[18px] shrink-0" />,
     },
     {
       key: 'reports',
@@ -193,7 +201,7 @@ export default function AdminShell({ user: propUser, activeKey = 'news', childre
       <div className="mx-auto flex max-w-[1440px] min-h-[calc(100vh-64px)]">
         <aside className="hidden w-[250px] shrink-0 border-r border-[#dbe4ee] bg-white px-4 py-6 lg:block">
           <p className="mb-4 px-2 text-[11px] font-semibold uppercase tracking-wide text-[#667895]">
-            {isStaff ? 'KHÔNG GIAN NHÂN VIÊN' : 'KHÔNG GIAN QUẢN TRỊ'}
+            {workspaceLabel}
           </p>
           <nav className="space-y-1.5 text-sm">
             {navItems.map((item) => {

@@ -99,6 +99,30 @@ export const authService = {
     });
   },
 
+  async forgotPassword(email) {
+    await ensureCsrfToken();
+    return apiClient('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  async verifyResetCode(email, code) {
+    await ensureCsrfToken();
+    return apiClient('/auth/verify-reset-code', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    });
+  },
+
+  async resetPassword(email, newPassword) {
+    await ensureCsrfToken();
+    return apiClient('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, newPassword }),
+    });
+  },
+
   async createAvatarUploadSignature() {
     await ensureCsrfToken();
     const response = await apiClient('/auth/avatar/upload-signature', { method: 'POST' });
