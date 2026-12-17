@@ -31,7 +31,8 @@
 - Màn hình thông tin cá nhân tải `GET /api/v1/auth/me` trước khi cho sửa và lưu bằng `PUT /api/v1/auth/me` kèm CSRF. Email chỉ đọc; khách hàng có thể sửa quốc tịch và số giấy tờ. Hai trường này cần BE đã cập nhật API hồ sơ; địa chỉ được gửi cùng các trường hồ sơ cơ bản.
 - FE kiểm tra ngày sinh đăng ký từ 01/01/1900 và người đăng ký đủ 18 tuổi theo ngày `Asia/Ho_Chi_Minh`, số điện thoại và mật khẩu; BE kiểm tra mốc 01/01/1900 nhưng chưa kiểm tra tuổi tối thiểu, và lưu số giấy tờ/quốc tịch vào hồ sơ khách hàng.
 - BE hỗ trợ refresh token sau khi áp dụng migration `V20261117_1331__them_phien_lam_moi.sql`. Khi access token hết hạn, FE làm mới và thử lại một lần; các lần refresh được đồng bộ giữa các tab bằng Web Locks.
-- Các tab cùng origin thông báo đăng nhập, đăng xuất qua BroadcastChannel; khi đăng nhập, tab còn lại kiểm tra lại `/auth/me`. Khi quay lại tab, FE cũng kiểm tra phiên để cập nhật giao diện.
+- Khi kiểm tra phiên gặp lỗi mạng tạm thời (ví dụ BE chưa khởi động xong), FE thử lại sau 5, 10, 20, 40 rồi tối đa 60 giây. Khi tab bị ẩn, FE tạm dừng bộ hẹn giờ; khi hiện lại, FE chờ đến thời điểm đã định hoặc thử ngay nếu đã quá hạn. Kết nối thành công hoặc lỗi không phải lỗi mạng đặt lại khoảng chờ.
+- Các tab cùng origin thông báo đăng nhập, đăng xuất qua BroadcastChannel; khi đăng nhập, tab còn lại kiểm tra lại `/auth/me`. Khi quay lại tab, FE kiểm tra phiên để cập nhật giao diện, nhưng không bỏ qua thời gian chờ thử lại.
 - Khi chọn “Ghi nhớ đăng nhập”, cookie refresh có hạn tối đa 7 ngày từ lần đăng nhập. Nếu không chọn, cookie xác thực là cookie phiên; trình duyệt có thể khôi phục cookie phiên sau khi đóng và mở lại.
 
 - OAuth2 do BE xử lý bằng Authorization Code Flow. FE chỉ chuyển hướng sang BE và nhận kết quả khi quay về `/auth/callback`; FE không giữ client secret, không xử lý mã hay token OAuth2.

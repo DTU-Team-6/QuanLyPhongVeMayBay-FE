@@ -2,6 +2,8 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef } f
 import authService from '../services/authService';
 
 const AuthContext = createContext(null);
+const INITIAL_RETRY_DELAY = 5000;
+const MAX_RETRY_DELAY = 60000;
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -9,14 +11,37 @@ export function AuthProvider({ children }) {
   const [sessionExpired, setSessionExpired] = useState(false);
   const channelRef = useRef(null);
   const authCheckRef = useRef(0);
+  const authCheckInFlightRef = useRef(null);
   const sessionVersionRef = useRef(0);
   const userIdRef = useRef(null);
+  const authRetryRef = useRef(null);
+  const retryDueRef = useRef(null);
+  const retryDelayRef = useRef(INITIAL_RETRY_DELAY);
+  const checkAuthRef = useRef(null);
+
+  const clearRetry = useCallback(() => {
+    if (authRetryRef.current !== null) window.clearTimeout(authRetryRef.current);
+    authRetryRef.current = null;
+    retryDueRef.current = null;
+    retryDelayRef.current = INITIAL_RETRY_DELAY;
+  }, []);
+
+  const scheduleRetry = useCallback(() => {
+    if (authRetryRef.current !== null || retryDueRef.current === null || document.visibilityState !== 'visible') return;
+    authRetryRef.current = window.setTimeout(() => {
+      authRetryRef.current = null;
+      if (document.visibilityState !== 'visible') return;
+      retryDueRef.current = null;
+      checkAuthRef.current();
+    }, Math.max(0, retryDueRef.current - Date.now()));
+  }, []);
 
   useEffect(() => {
     const handleExpired = () => {
       if (user) {
         sessionVersionRef.current += 1;
         authCheckRef.current += 1;
+        clearRetry();
         userIdRef.current = null;
         setUser(null);
         setSessionExpired(true);
@@ -24,13 +49,17 @@ export function AuthProvider({ children }) {
     };
     window.addEventListener('auth-session-expired', handleExpired);
     return () => window.removeEventListener('auth-session-expired', handleExpired);
-  }, [user]);
+  }, [user, clearRetry]);
 
   const checkAuth = useCallback(async () => {
     const check = ++authCheckRef.current;
+    authCheckInFlightRef.current = check;
+    if (authRetryRef.current !== null) window.clearTimeout(authRetryRef.current);
+    authRetryRef.current = null;
     try {
       const currentUser = await authService.getCurrentUser();
       if (check === authCheckRef.current) {
+        clearRetry();
         if (userIdRef.current !== (currentUser?.id ?? null)) {
           sessionVersionRef.current += 1;
           userIdRef.current = currentUser?.id ?? null;
@@ -40,14 +69,31 @@ export function AuthProvider({ children }) {
       }
     } catch (error) {
       console.warn('Không thể kiểm tra phiên đăng nhập:', error);
+      if (check === authCheckRef.current) {
+        if (error?.code === 'NETWORK_ERROR') {
+          if (retryDueRef.current === null) {
+            retryDueRef.current = Date.now() + retryDelayRef.current;
+            retryDelayRef.current = Math.min(retryDelayRef.current * 2, MAX_RETRY_DELAY);
+          }
+          scheduleRetry();
+        } else {
+          clearRetry();
+        }
+      }
     } finally {
+      if (authCheckInFlightRef.current === check) authCheckInFlightRef.current = null;
       if (check === authCheckRef.current) setLoading(false);
     }
-  }, []);
+  }, [clearRetry, scheduleRetry]);
+  checkAuthRef.current = checkAuth;
 
   useEffect(() => {
     checkAuth();
-  }, [checkAuth]);
+    return () => {
+      authCheckRef.current += 1;
+      clearRetry();
+    };
+  }, [checkAuth, clearRetry]);
 
   useEffect(() => {
     const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('auth-session');
@@ -61,6 +107,7 @@ export function AuthProvider({ children }) {
           window.dispatchEvent(new CustomEvent('auth-login-other-tab', { detail: currentUser }));
         }
       } else if (event.data === 'logout') {
+        clearRetry();
         sessionVersionRef.current += 1;
         authCheckRef.current += 1;
         userIdRef.current = null;
@@ -70,9 +117,19 @@ export function AuthProvider({ children }) {
       }
     };
     const handleVisibility = async () => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible') {
+        if (authRetryRef.current !== null) window.clearTimeout(authRetryRef.current);
+        authRetryRef.current = null;
+        return;
+      }
+      if (authCheckInFlightRef.current === authCheckRef.current) return;
+      if (retryDueRef.current !== null) {
+        scheduleRetry();
+        return;
+      }
+      const before = userIdRef.current;
       const currentUser = await checkAuth();
-      if (currentUser) {
+      if (currentUser && currentUser.id !== before) {
         window.dispatchEvent(new CustomEvent('auth-login-other-tab', { detail: currentUser }));
       }
     };
@@ -86,20 +143,22 @@ export function AuthProvider({ children }) {
       }
       channelRef.current = null;
     };
-  }, [checkAuth]);
+  }, [checkAuth, clearRetry, scheduleRetry]);
 
   const logout = useCallback(async () => {
     await authService.logout();
+    clearRetry();
     sessionVersionRef.current += 1;
     authCheckRef.current += 1;
     userIdRef.current = null;
     setUser(null);
     setLoading(false);
     channelRef.current?.postMessage('logout');
-  }, []);
+  }, [clearRetry]);
 
   const login = useCallback(async (credentials) => {
     const authenticatedUser = await authService.login(credentials);
+    clearRetry();
     sessionVersionRef.current += 1;
     authCheckRef.current += 1;
     userIdRef.current = authenticatedUser.id;
@@ -108,13 +167,14 @@ export function AuthProvider({ children }) {
     setSessionExpired(false);
     channelRef.current?.postMessage('login');
     return authenticatedUser;
-  }, []);
+  }, [clearRetry]);
 
   const finishOAuthLogin = useCallback(async () => {
     const authenticatedUser = await authService.getCurrentUser();
     if (!authenticatedUser) {
       throw new Error('Không xác nhận được phiên đăng nhập. Vui lòng thử lại.');
     }
+    clearRetry();
     sessionVersionRef.current += 1;
     authCheckRef.current += 1;
     userIdRef.current = authenticatedUser.id;
@@ -123,7 +183,7 @@ export function AuthProvider({ children }) {
     setSessionExpired(false);
     channelRef.current?.postMessage('login');
     return authenticatedUser;
-  }, []);
+  }, [clearRetry]);
 
   const clearSessionExpired = useCallback(() => setSessionExpired(false), []);
 

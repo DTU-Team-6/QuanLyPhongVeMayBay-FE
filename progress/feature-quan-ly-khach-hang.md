@@ -12,13 +12,12 @@
 - Khi khóa khách hàng nhận `CUSTOMER_NOT_FOUND`, hiển thị lỗi và tải lại danh sách. Đã kiểm tra trên trình duyệt với API giả lập.
 - Đổi nhãn giấy tờ ở FE thành `CCCD / Hộ chiếu`.
 - BE bỏ dấu cách trong số điện thoại trước khi lưu; dữ liệu cũ không tự thay đổi. Các kiểm thử service và controller chọn lọc cùng build BE thành công.
+- Khi kiểm tra phiên gặp lỗi mạng, FE thử lại với khoảng chờ tăng dần 5–60 giây và tạm dừng khi tab ẩn. Đã kiểm tra bằng trình duyệt với API và đồng hồ giả lập: nhịp chờ, chuyển tab, phục hồi, lỗi máy chủ và đăng xuất từ tab khác.
 - Kiểm tra 12 test chọn lọc và build FE thành công. Chưa thử lưu hồ sơ hoặc khách hàng với BE thật.
 
 ## Đang dở
 
 - Đã bỏ phần chi tiết giao dịch theo yêu cầu của người dùng.
-- Các thay đổi khôi phục phiên từ công việc trước còn chưa commit ở `src/context/AuthContext.jsx` và `agents-docs/fe/02-ket-noi-backend.md`, không thuộc commit kiểm tra thông tin.
-- Tiếp tục giới hạn nhịp thử lại phiên.
 
 ## Việc tiếp theo
 
