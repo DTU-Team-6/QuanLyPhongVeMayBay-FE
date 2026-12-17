@@ -11,13 +11,14 @@
 - Kiểm tra số điện thoại Việt Nam hoặc quốc tế và giấy tờ 6–20 chữ/số ở đăng ký, hồ sơ và quản lý khách hàng. Giấy tờ bắt buộc khi đăng ký, tùy chọn ở hồ sơ và quản lý khách hàng.
 - Khi khóa khách hàng nhận `CUSTOMER_NOT_FOUND`, hiển thị lỗi và tải lại danh sách. Đã kiểm tra trên trình duyệt với API giả lập.
 - Đổi nhãn giấy tờ ở FE thành `CCCD / Hộ chiếu`.
+- BE bỏ dấu cách trong số điện thoại trước khi lưu; dữ liệu cũ không tự thay đổi. Các kiểm thử service và controller chọn lọc cùng build BE thành công.
 - Kiểm tra 12 test chọn lọc và build FE thành công. Chưa thử lưu hồ sơ hoặc khách hàng với BE thật.
 
 ## Đang dở
 
 - Đã bỏ phần chi tiết giao dịch theo yêu cầu của người dùng.
 - Các thay đổi khôi phục phiên từ công việc trước còn chưa commit ở `src/context/AuthContext.jsx` và `agents-docs/fe/02-ket-noi-backend.md`, không thuộc commit kiểm tra thông tin.
-- Tiếp tục đồng bộ thông báo giấy tờ và chuẩn hóa số điện thoại ở BE, giới hạn nhịp thử lại phiên.
+- Tiếp tục giới hạn nhịp thử lại phiên.
 
 ## Việc tiếp theo
 
