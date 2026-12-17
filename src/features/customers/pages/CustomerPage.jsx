@@ -163,7 +163,7 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                 {fieldErrors.soDienThoai && <span id="customer-phone-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.soDienThoai}</span>}
               </label>
               <label className="block text-xs font-semibold text-[#33435e]">
-                CMND / Hộ chiếu
+                CCCD / Hộ chiếu
                 <input
                   name="cmndPassport"
                   defaultValue={customer?.cmndPassport || ''}
@@ -171,7 +171,7 @@ function CustomerFormModal({ mode, customer, onClose, onSave }) {
                   aria-invalid={Boolean(fieldErrors.cmndPassport)}
                   aria-describedby={fieldErrors.cmndPassport ? 'customer-document-error' : undefined}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#c9d7e7] px-3 text-sm font-normal text-[#23324a] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
-                  placeholder="Nhập CMND / Hộ chiếu"
+                  placeholder="Nhập CCCD / Hộ chiếu"
                 />
                 {fieldErrors.cmndPassport && <span id="customer-document-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.cmndPassport}</span>}
               </label>
@@ -481,7 +481,7 @@ export default function CustomerPage() {
         <table aria-busy={loading} className={`w-full min-w-[980px] border-collapse text-left text-xs transition-opacity ${loading && visibleData ? 'opacity-60' : ''}`}>
           <thead className="bg-[#f0f4f8] text-[10px] font-semibold text-[#637692]">
             <tr>
-              {['STT', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Email', 'SĐT', 'CMND / Hộ chiếu', 'Trạng thái', 'Thao tác'].map((title) => (
+              {['STT', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Email', 'SĐT', 'CCCD / Hộ chiếu', 'Trạng thái', 'Thao tác'].map((title) => (
                 <th key={title} scope="col" className="whitespace-nowrap px-3 py-3">{title}</th>
               ))}
             </tr>

@@ -132,7 +132,7 @@ function EditPersonalInfo({ user, onClose, onSave }) {
             <input name="diaChi" maxLength={255} defaultValue={user?.diaChi || ''} className={`${fieldClass} mt-1.5`} />
           </label>
           {isCustomer && <label className="text-[12px] font-semibold text-[#334155]">
-            CMND / Hộ chiếu
+            CCCD / Hộ chiếu
             <input name="cmndPassport" maxLength={20} defaultValue={user?.cmndPassport || ''} aria-invalid={Boolean(fieldErrors.cmndPassport)} aria-describedby={fieldErrors.cmndPassport ? 'profile-document-error' : undefined} onChange={() => setFieldErrors((previous) => ({ ...previous, cmndPassport: '' }))} className={`${fieldClass} mt-1.5`} />
             {fieldErrors.cmndPassport && <span id="profile-document-error" role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors.cmndPassport}</span>}
           </label>}
@@ -242,7 +242,7 @@ export default function PersonalInfoPage({ inAdminShell = false }) {
     ['Email', user?.email],
     ['Số điện thoại', user?.soDienThoai],
     ['Địa chỉ', user?.diaChi],
-    ...(user?.vaiTro === 'KHACH_HANG' ? [['CMND/Hộ chiếu', user?.cmndPassport]] : []),
+    ...(user?.vaiTro === 'KHACH_HANG' ? [['CCCD / Hộ chiếu', user?.cmndPassport]] : []),
   ];
 
   return (

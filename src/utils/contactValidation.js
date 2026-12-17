@@ -15,8 +15,8 @@ export function validateInternationalPhone(value, required = false) {
 
 export function validateIdentityDocument(value, required = false) {
   const document = (value || '').trim();
-  if (!document) return required ? 'Vui lòng nhập CMND / Hộ chiếu.' : '';
+  if (!document) return required ? 'Vui lòng nhập CCCD / Hộ chiếu.' : '';
   return IDENTITY_DOCUMENT.test(document)
     ? ''
-    : 'CMND / Hộ chiếu gồm 6–20 chữ và số, không có khoảng trắng hay ký tự đặc biệt.';
+    : 'CCCD / Hộ chiếu gồm 6–20 chữ và số, không có khoảng trắng hay ký tự đặc biệt.';
 }

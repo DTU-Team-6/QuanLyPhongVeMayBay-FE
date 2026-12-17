@@ -284,12 +284,12 @@ export default function RegisterPage() {
               onChange={() => clearFieldError('phone')}
             />
             <Field
-              label="CMND / Hộ chiếu *"
+              label="CCCD / Hộ chiếu *"
               name="identityDocument"
               autoComplete="off"
-              placeholder="Nhập CMND / Hộ chiếu"
+              placeholder="Nhập CCCD / Hộ chiếu"
               maxLength={20}
-              hint="CMND / Hộ chiếu gồm 6–20 chữ và số, không có khoảng trắng hay ký tự đặc biệt."
+              hint="CCCD / Hộ chiếu gồm 6–20 chữ và số, không có khoảng trắng hay ký tự đặc biệt."
               error={errors.identityDocument}
               onChange={() => clearFieldError('identityDocument')}
             />

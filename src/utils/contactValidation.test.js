@@ -30,5 +30,5 @@ test('giấy tờ tùy chọn hoặc bắt buộc gồm 6–20 chữ và số', 
     assert.ok(validateIdentityDocument(value), value);
   }
   assert.equal(validateIdentityDocument(''), '');
-  assert.equal(validateIdentityDocument('', true), 'Vui lòng nhập CMND / Hộ chiếu.');
+  assert.equal(validateIdentityDocument('', true), 'Vui lòng nhập CCCD / Hộ chiếu.');
 });
