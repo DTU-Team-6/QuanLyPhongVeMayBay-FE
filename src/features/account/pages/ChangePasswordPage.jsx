@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useAuth } from '../../../context/AuthContext';
+import ForgotPasswordModal from '../../auth/components/ForgotPasswordModal';
 import AccountPageLayout from '../components/AccountPageLayout';
 import authService from '../../../services/authService';
 
@@ -47,12 +49,14 @@ function PasswordField({ label, name, value, onChange, error, disabled }) {
 }
 
 export default function ChangePasswordPage({ inAdminShell = false }) {
+  const { user } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [notice, setNotice] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
   const passwordConditions = [
     newPassword.length >= 8,
     /[A-Z]/.test(newPassword),
@@ -78,7 +82,8 @@ export default function ChangePasswordPage({ inAdminShell = false }) {
 
   const handleForgotPassword = () => {
     setErrorMessage('');
-    setNotice('Chức năng quên mật khẩu chưa được kết nối API. Hiện bạn chưa thể đặt lại mật khẩu tại đây.');
+    setNotice('');
+    setForgotOpen(true);
   };
 
   const handleSubmit = async (event) => {
@@ -200,6 +205,12 @@ export default function ChangePasswordPage({ inAdminShell = false }) {
       <p className="mt-5 rounded-[8px] bg-[#e0f2fe] px-4 py-3 text-[14px] text-[#0369a1] sm:text-[12px]">
         Không chia sẻ mật khẩu hoặc mã xác thực với bất kỳ ai, kể cả nhân viên phòng vé.
       </p>
+      <ForgotPasswordModal
+        isOpen={forgotOpen}
+        initialEmail={user?.email || ''}
+        onClose={() => setForgotOpen(false)}
+        onSuccess={() => setNotice('Đặt lại mật khẩu thành công. Các phiên đăng nhập khác đã được thu hồi.')}
+      />
     </AccountPageLayout>
   );
 }

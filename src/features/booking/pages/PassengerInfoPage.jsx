@@ -1,16 +1,24 @@
-import { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import PassengerForm from '../components/PassengerForm';
 import TripSummaryCard from '../components/TripSummaryCard';
 import PaymentSummaryCard from '../components/PaymentSummaryCard';
 import bookingService from '../services/bookingService';
 import paymentService from '../../payment/services/paymentService';
 import { ApiError } from '../../../services/apiClient';
+import { useAuth } from '../../../context/AuthContext';
+import {
+  buildFlightSearchPath,
+  clearBookingDraft,
+  loadBookingDraft,
+  mapProfileToPassenger,
+  saveBookingDraft,
+} from '../utils/bookingHelpers';
 
 /**
  * Stepper hiển thị bước đặt vé
  */
-function BookingStepper({ currentStep }) {
+function BookingStepper({ currentStep, onStepClick }) {
   const steps = [
     { label: 'Chọn chuyến bay', step: 1 },
     { label: 'Thông tin hành khách', step: 2 },
@@ -19,8 +27,9 @@ function BookingStepper({ currentStep }) {
 
   return (
     <div className="flex items-center gap-0">
-      {steps.map((s, idx) => (
-        <div key={s.step} className="flex items-center">
+      {steps.map((s, idx) => {
+        const isBackStep = s.step === 1 && s.step < currentStep && typeof onStepClick === 'function';
+        const content = (
           <div className="flex flex-col items-center">
             <div
               className={`size-8 rounded-full flex items-center justify-center text-[13px] font-bold border-2 transition
@@ -36,40 +45,72 @@ function BookingStepper({ currentStep }) {
             </div>
             <span
               className={`text-[11px] mt-1 whitespace-nowrap ${
-                s.step === currentStep ? 'text-[#0284c7] font-semibold' : 'text-[#94a3b8]'
+                s.step === currentStep
+                  ? 'text-[#0284c7] font-semibold'
+                  : isBackStep
+                    ? 'text-[#0284c7] font-medium group-hover:underline'
+                    : 'text-[#94a3b8]'
               }`}
             >
               {s.label}
             </span>
           </div>
-          {idx < steps.length - 1 && (
-            <div
-              className={`flex-1 h-px mx-2 mt-[-12px] min-w-[40px] ${
-                s.step < currentStep ? 'bg-[#0284c7]' : 'bg-[#e2e8f0]'
-              }`}
-            />
-          )}
-        </div>
-      ))}
+        );
+
+        return (
+          <div key={s.step} className="flex items-center">
+            {isBackStep ? (
+              <button
+                type="button"
+                onClick={() => onStepClick(s.step)}
+                className="group cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]"
+                aria-label="Quay lại chọn chuyến bay"
+              >
+                {content}
+              </button>
+            ) : (
+              content
+            )}
+            {idx < steps.length - 1 && (
+              <div
+                className={`flex-1 h-px mx-2 mt-[-12px] min-w-[40px] ${
+                  s.step < currentStep ? 'bg-[#0284c7]' : 'bg-[#e2e8f0]'
+                }`}
+              />
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 /**
  * Trang khai báo thông tin hành khách – 6.4.8
- * Nhận state từ location.state: { chuyenDi, chuyenVe, soNguoiLon, soTreEm, soEmBe, loaiVe, tongTien }
+ * Nhận state từ location.state: { chuyenDi, chuyenVe, soNguoiLon, soTreEm, soEmBe, loaiVe, tongTien, searchQuery, selectedAirlines, sortKey, currentLeg }
  */
 export default function PassengerInfoPage() {
   const { state } = useLocation();
   const navigate = useNavigate();
+  const { user, isAuthenticated, loading: authLoading, refreshPersonalInfo } = useAuth();
 
-  const chuyenDi = state?.chuyenDi || null;
-  const chuyenVe = state?.chuyenVe || null;
-  const soNguoiLon = state?.soNguoiLon || 1;
-  const soTreEm = state?.soTreEm || 0;
-  const soEmBe = state?.soEmBe || 0;
-  const loaiVe = state?.loaiVe || 'oneWay';
-  const tongTien = state?.tongTien ?? null;
+  // Khôi phục context chuyến bay từ sessionStorage nếu người dùng reload trực tiếp URL
+  const [draft] = useState(() => (state?.chuyenDi ? null : loadBookingDraft()));
+  const bookingContext = state?.chuyenDi ? state : draft;
+
+  const chuyenDi = bookingContext?.chuyenDi || null;
+  const chuyenVe = bookingContext?.chuyenVe || null;
+  const soNguoiLon = bookingContext?.soNguoiLon || 1;
+  const soTreEm = bookingContext?.soTreEm || 0;
+  const soEmBe = bookingContext?.soEmBe || 0;
+  const loaiVe = bookingContext?.loaiVe || 'oneWay';
+  const tongTien = bookingContext?.tongTien ?? null;
+  const searchQuery = bookingContext?.searchQuery || '';
+  const selectedAirlines = Array.isArray(bookingContext?.selectedAirlines)
+    ? bookingContext.selectedAirlines
+    : [];
+  const sortKey = typeof bookingContext?.sortKey === 'string' ? bookingContext.sortKey : 'deXuat';
+  const currentLeg = bookingContext?.currentLeg === 've' ? 've' : 'di';
 
   const [danhSachHanhKhach, setDanhSachHanhKhach] = useState([]);
   const [errors, setErrors] = useState({});
@@ -77,6 +118,30 @@ export default function PassengerInfoPage() {
   const [submitError, setSubmitError] = useState(null);
   const [baggageOptionsDi, setBaggageOptionsDi] = useState([]);
   const [baggageOptionsVe, setBaggageOptionsVe] = useState([]);
+
+  // Trạng thái điền nhanh từ hồ sơ cá nhân
+  const [quickFilling, setQuickFilling] = useState(false);
+  const [quickFillNotice, setQuickFillNotice] = useState(null);
+  const [quickFillRequest, setQuickFillRequest] = useState(null);
+  const quickFillTokenRef = useRef(0);
+
+  useEffect(() => {
+    if (state?.chuyenDi) {
+      saveBookingDraft({
+        chuyenDi: state.chuyenDi,
+        chuyenVe: state.chuyenVe || null,
+        soNguoiLon: state.soNguoiLon || 1,
+        soTreEm: state.soTreEm || 0,
+        soEmBe: state.soEmBe || 0,
+        loaiVe: state.loaiVe || 'oneWay',
+        tongTien: state.tongTien ?? null,
+        searchQuery: state.searchQuery || '',
+        selectedAirlines: state.selectedAirlines || [],
+        sortKey: state.sortKey || 'deXuat',
+        currentLeg: state.currentLeg || 'di',
+      });
+    }
+  }, [state]);
 
   useEffect(() => {
     if (!chuyenDi) {
@@ -92,6 +157,102 @@ export default function PassengerInfoPage() {
   }, []);
 
   if (!chuyenDi) return null;
+
+  const handleBackToFlights = () => {
+    const targetPath = buildFlightSearchPath({
+      searchQuery,
+      chuyenDi,
+      chuyenVe,
+      soNguoiLon,
+      soTreEm,
+      soEmBe,
+      loaiVe,
+    });
+    navigate(targetPath, {
+      state: {
+        restoreSelection: { di: chuyenDi, ve: chuyenVe },
+        selectedAirlines,
+        sortKey,
+        currentLeg,
+      },
+    });
+  };
+
+  const handleQuickFillFromProfile = async () => {
+    if (!isAuthenticated || !user || quickFilling) return;
+
+    setQuickFilling(true);
+    setQuickFillNotice(null);
+    let profile = user;
+    let usedFallback = false;
+
+    try {
+      const freshProfile = await refreshPersonalInfo();
+      if (freshProfile) profile = freshProfile;
+    } catch (err) {
+      if (err?.status === 401 || err?.code === 'UNAUTHORIZED') {
+        setQuickFillNotice({
+          type: 'error',
+          message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để sử dụng điền nhanh.',
+        });
+        setQuickFilling(false);
+        return;
+      }
+      // Giữ trải nghiệm mượt nếu API hồ sơ tạm lỗi nhưng context đã có dữ liệu
+      usedFallback = true;
+    }
+
+    const { values, filledFields, missingFields, nameNormalized } = mapProfileToPassenger(profile);
+
+    if (filledFields.length === 0) {
+      setQuickFillNotice({
+        type: 'warning',
+        message: 'Hồ sơ của bạn chưa có thông tin để điền nhanh.',
+        showProfileLink: true,
+      });
+      setQuickFilling(false);
+      return;
+    }
+
+    quickFillTokenRef.current += 1;
+    setQuickFillRequest({ token: quickFillTokenRef.current, values });
+
+    // Xóa thông báo lỗi cũ của các trường vừa được điền cho hành khách đầu tiên
+    setErrors((prev) => {
+      if (!prev[0]) return prev;
+      const nextFirst = { ...prev[0] };
+      filledFields.forEach((f) => {
+        delete nextFirst[f.key];
+      });
+      const next = { ...prev };
+      if (Object.keys(nextFirst).length === 0) {
+        delete next[0];
+      } else {
+        next[0] = nextFirst;
+      }
+      return next;
+    });
+
+    if (missingFields.length > 0) {
+      setQuickFillNotice({
+        type: 'warning',
+        message: `Đã điền ${filledFields.length}/${filledFields.length + missingFields.length} trường từ hồ sơ cho hành khách 1 (người liên hệ). Còn thiếu: ${missingFields.map((f) => f.label).join(', ')}.`,
+        nameNormalized,
+        usedFallback,
+        showProfileLink: true,
+      });
+    } else {
+      setQuickFillNotice({
+        type: 'success',
+        message: 'Đã điền nhanh thông tin từ hồ sơ cho hành khách 1 (người liên hệ). Bạn có thể chỉnh sửa lại nếu cần.',
+        nameNormalized,
+        usedFallback,
+        showProfileLink: false,
+      });
+    }
+
+    setQuickFilling(false);
+  };
 
   const validate = (danhSach) => {
     const newErrors = {};
@@ -243,6 +404,8 @@ export default function PassengerInfoPage() {
         }
       }
 
+      clearBookingDraft();
+
       navigate('/dat-ve/thanh-toan', {
         state: {
           bookingDi,
@@ -316,6 +479,14 @@ export default function PassengerInfoPage() {
     <div className="w-full bg-[#f8fafc] min-h-screen">
       <div className="bg-[#0284c7] text-white px-4 py-5">
         <div className="max-w-6xl mx-auto">
+          <button
+            type="button"
+            onClick={handleBackToFlights}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 mb-3 rounded-[8px] bg-white/15 hover:bg-white/25 text-white text-[12px] font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <span aria-hidden="true">←</span>
+            Quay lại chọn chuyến bay
+          </button>
           <h1 className="text-[20px] font-bold">Khai báo thông tin hành khách</h1>
           <p className="text-[12px] text-sky-100 mt-1">
             Vui lòng nhập thông tin chính xác như trên giấy tờ tùy thân khi bay.
@@ -325,7 +496,7 @@ export default function PassengerInfoPage() {
 
       <div className="max-w-6xl mx-auto px-4 py-6">
         <div className="mb-6">
-          <BookingStepper currentStep={2} />
+          <BookingStepper currentStep={2} onStepClick={handleBackToFlights} />
         </div>
 
         {submitError?.type === 'chuaDangNhap' && (
@@ -346,7 +517,7 @@ export default function PassengerInfoPage() {
             <p className="font-semibold text-red-700">⚠️ {submitError.message}</p>
             <button
               type="button"
-              onClick={() => navigate(-1)}
+              onClick={handleBackToFlights}
               className="text-[13px] text-[#0284c7] font-semibold hover:underline cursor-pointer self-start"
             >
               ← Quay lại chọn chuyến bay khác
@@ -363,6 +534,101 @@ export default function PassengerInfoPage() {
         <form onSubmit={handleSubmit}>
           <div className="flex gap-6 flex-col lg:flex-row items-start">
             <div className="flex-1 min-w-0">
+              {/* Khung điền nhanh thông tin từ hồ sơ */}
+              {!authLoading && isAuthenticated && user ? (
+                <div className="bg-[#f0f9ff] border border-[#bae6fd] rounded-[12px] p-4 mb-4">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-bold text-[#0c4a6e]">
+                        Điền nhanh từ hồ sơ cá nhân
+                      </p>
+                      <p className="text-[12px] text-[#0369a1] mt-0.5 break-words">
+                        Tài khoản: <span className="font-semibold">{user.hoTen || user.email}</span> · Chỉ áp dụng cho hành khách 1 (người liên hệ) khi bạn nhấn nút.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleQuickFillFromProfile}
+                      disabled={quickFilling}
+                      className="px-4 py-2 bg-[#0284c7] hover:bg-[#0369a1] text-white text-[12px] font-semibold rounded-[8px] inline-flex items-center gap-2 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]"
+                    >
+                      {quickFilling ? (
+                        <>
+                          <span className="size-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          Đang tải hồ sơ...
+                        </>
+                      ) : (
+                        <>
+                          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                          </svg>
+                          Điền nhanh từ hồ sơ
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {quickFillNotice && (
+                    <div
+                      role={quickFillNotice.type === 'error' ? 'alert' : 'status'}
+                      className={`mt-3 rounded-[8px] border px-3 py-2 text-[12px] flex items-start justify-between gap-3 ${
+                        quickFillNotice.type === 'success'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : quickFillNotice.type === 'error'
+                            ? 'bg-red-50 border-red-200 text-red-700'
+                            : 'bg-amber-50 border-amber-200 text-amber-800'
+                      }`}
+                    >
+                      <div>
+                        <p>
+                          {quickFillNotice.message}
+                          {quickFillNotice.showProfileLink && (
+                            <>
+                              {' '}
+                              Vui lòng bổ sung thủ công hoặc{' '}
+                              <Link to="/tai-khoan" className="font-semibold underline hover:opacity-80">
+                                cập nhật hồ sơ
+                              </Link>
+                              .
+                            </>
+                          )}
+                        </p>
+                        {quickFillNotice.nameNormalized && (
+                          <p className="mt-1 text-[11px] opacity-90">
+                            Lưu ý: Họ tên đã được tự động chuyển sang IN HOA không dấu để khớp quy định đặt vé.
+                          </p>
+                        )}
+                        {quickFillNotice.usedFallback && (
+                          <p className="mt-1 text-[11px] opacity-90">
+                            Đang sử dụng dữ liệu hồ sơ đã lưu do chưa làm mới được từ máy chủ.
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setQuickFillNotice(null)}
+                        aria-label="Đóng thông báo"
+                        className="shrink-0 opacity-70 hover:opacity-100 cursor-pointer px-1"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : !authLoading ? (
+                <div className="bg-white border border-[#e2e8f0] rounded-[12px] px-4 py-3 mb-4 flex items-center justify-between gap-3 flex-wrap">
+                  <p className="text-[12px] text-[#475569]">
+                    Bạn đã có tài khoản? Đăng nhập để điền nhanh thông tin hành khách từ hồ sơ cá nhân.
+                  </p>
+                  <Link
+                    to="/dang-nhap"
+                    className="text-[12px] font-semibold text-[#0284c7] hover:text-[#0369a1] hover:underline shrink-0"
+                  >
+                    Đăng nhập →
+                  </Link>
+                </div>
+              ) : null}
+
               <PassengerForm
                 soNguoiLon={soNguoiLon}
                 soTreEm={soTreEm}
@@ -371,6 +637,7 @@ export default function PassengerInfoPage() {
                 baggageOptionsVe={loaiVe === 'roundTrip' ? baggageOptionsVe : []}
                 onPassengersChange={setDanhSachHanhKhach}
                 errors={errors}
+                quickFillRequest={quickFillRequest}
               />
 
               <label className="flex items-start gap-3 mt-5 cursor-pointer">
@@ -384,13 +651,14 @@ export default function PassengerInfoPage() {
                 </span>
               </label>
 
-              <div className="flex items-center justify-between mt-6 gap-4">
+              <div className="flex items-center justify-between mt-6 gap-4 flex-wrap">
                 <button
                   type="button"
-                  onClick={() => navigate(-1)}
-                  className="px-5 py-2.5 text-[13px] font-semibold text-[#64748b] border border-[#cbd5e1] rounded-[8px] hover:bg-[#f1f5f9] transition cursor-pointer"
+                  onClick={handleBackToFlights}
+                  className="px-5 py-2.5 text-[13px] font-semibold text-[#475569] bg-white border border-[#cbd5e1] rounded-[8px] hover:bg-[#f1f5f9] transition cursor-pointer inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]"
                 >
-                  ← Chọn lại chuyến bay
+                  <span aria-hidden="true">←</span>
+                  Quay lại chọn chuyến bay
                 </button>
 
                 <button
@@ -415,6 +683,7 @@ export default function PassengerInfoPage() {
                 chuyenDi={chuyenDi}
                 chuyenVe={chuyenVe}
                 loaiVe={loaiVe}
+                onBackToFlights={handleBackToFlights}
               />
               <PaymentSummaryCard
                 chuyenDi={chuyenDi}

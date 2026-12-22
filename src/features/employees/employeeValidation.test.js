@@ -15,6 +15,9 @@ test('validateEmployee kiểm tra đúng trường khi thêm và sửa', () => {
   assert.equal(validateEmployee({ ...valid, maNhanVien: '', matKhau: '' }, 'edit').maNhanVien, undefined);
   assert.ok(validateEmployee({ ...valid, vaiTro: 'KHACH_HANG' }, 'edit').vaiTro);
   assert.ok(validateEmployee({ ...valid, ngaySinh: '1995-02-30' }, 'edit').ngaySinh);
+  assert.ok(validateEmployee({ ...valid, soDienThoai: '093584723' }, 'create').soDienThoai);
+  assert.ok(validateEmployee({ ...valid, soDienThoai: '09358472381' }, 'edit').soDienThoai);
+  assert.equal(validateEmployee({ ...valid, soDienThoai: '0935847238' }, 'create').soDienThoai, undefined);
 });
 
 test('employeePayload không gửi mã nhân viên và mật khẩu khi sửa', () => {

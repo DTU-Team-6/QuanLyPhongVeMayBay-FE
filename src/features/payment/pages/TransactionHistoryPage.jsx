@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AccountSidebar from '../../account/components/AccountSidebar';
 import Loading from '../../../components/common/Loading';
+import BookingDetailModal from '../components/BookingDetailModal';
 import paymentService from '../services/paymentService';
 import { ApiError } from '../../../services/apiClient';
 import { formatCurrency } from '../../../utils/formatters';
@@ -48,6 +49,7 @@ export default function TransactionHistoryPage() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [detailBookingId, setDetailBookingId] = useState(null);
 
   const fetchHistory = useCallback(async () => {
     setLoading(true);
@@ -259,6 +261,7 @@ export default function TransactionHistoryPage() {
                         <th className="py-3.5 px-4">Giá tiền</th>
                         <th className="py-3.5 px-4">Phương thức</th>
                         <th className="py-3.5 px-4">Trạng thái</th>
+                        <th className="py-3.5 px-4 text-right">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#f1f5f9] text-[13px] text-[#334155]">
@@ -279,12 +282,21 @@ export default function TransactionHistoryPage() {
                               {item.phuongThucThanhToan ? formatPaymentMethod(item.phuongThucThanhToan) : '—'}
                             </td>
                             <td className="py-3.5 px-4">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span
-                                  className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusMeta.badgeClass}`}
+                              <span
+                                className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusMeta.badgeClass}`}
+                              >
+                                {statusMeta.label}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailBookingId(item.datChoId)}
+                                  className="px-2.5 py-1 rounded-[6px] border border-[#cbd5e1] bg-white text-[11px] font-semibold text-[#334155] hover:border-[#0284c7] hover:text-[#0284c7] hover:bg-[#f0f9ff] transition cursor-pointer"
                                 >
-                                  {statusMeta.label}
-                                </span>
+                                  Xem chi tiết
+                                </button>
                                 {item.trangThai === 'CHO_THANH_TOAN' && (
                                   <button
                                     type="button"
@@ -355,6 +367,12 @@ export default function TransactionHistoryPage() {
           </div>
         </div>
       </div>
+      {detailBookingId && (
+        <BookingDetailModal
+          datChoId={detailBookingId}
+          onClose={() => setDetailBookingId(null)}
+        />
+      )}
     </div>
   );
 }

@@ -12,6 +12,7 @@ const backendFieldNames = {
   gioiTinh: 'gender',
   cmndPassport: 'identityDocument',
   quocTich: 'nationality',
+  diaChi: 'address',
 };
 
 function getRegistrationFieldErrors(error) {
@@ -123,6 +124,7 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState({});
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [addressLength, setAddressLength] = useState(0);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -136,6 +138,7 @@ export default function RegisterPage() {
       confirmPassword: values.confirmPassword,
       dateOfBirth: values.dateOfBirth,
       phone: values.phone,
+      address: values.address,
     });
     setErrors(nextErrors);
     setErrorMessage('');
@@ -156,8 +159,10 @@ export default function RegisterPage() {
         gioiTinh: values.gender,
         cmndPassport: values.identityDocument.trim(),
         quocTich: values.nationality,
+        diaChi: values.address?.trim() || null,
       });
       form.reset();
+      setAddressLength(0);
       navigate('/dang-nhap', {
         replace: true,
         state: { message: 'Đăng ký thành công. Vui lòng đăng nhập.' },
@@ -276,6 +281,30 @@ export default function RegisterPage() {
             <p className="text-sm leading-relaxed text-[#64748b] md:self-end md:pb-1 md:text-[10px]">
               <span>Nhập số giấy tờ trùng khớp với giấy tờ tùy thân khi bay, tối đa 20 ký tự.</span>
             </p>
+
+            <label className="block md:col-span-2">
+              <span className="mb-2 flex items-center justify-between gap-2 text-sm font-semibold text-[#334155] md:mb-1 md:text-[12px]">
+                <span>Địa chỉ (không bắt buộc)</span>
+                <span className="font-normal text-[#64748b]">{addressLength}/250</span>
+              </span>
+              <textarea
+                name="address"
+                rows={2}
+                maxLength={250}
+                autoComplete="street-address"
+                placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố"
+                aria-invalid={Boolean(errors.address)}
+                aria-describedby={errors.address ? 'address-error' : undefined}
+                onChange={(event) => {
+                  setAddressLength(event.target.value.length);
+                  clearFieldError('address');
+                }}
+                className={`w-full rounded-[8px] border bg-white px-3.5 py-2.5 text-sm text-[#0f172a] outline-none transition placeholder:text-[#94a3b8] focus:border-2 focus:border-[#0284c7] md:rounded-[6px] md:px-3 md:py-2 ${
+                  errors.address ? 'border-red-500' : 'border-[#cbd5e1]'
+                }`}
+              />
+              {errors.address && <span id="address-error" className="mt-1 block text-sm text-red-600 md:text-[11px]">{errors.address}</span>}
+            </label>
 
             <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-sm leading-relaxed text-[#475569] md:col-span-2 md:gap-1.5 md:pt-0 md:text-[11px]">
               <input required type="checkbox" name="acceptTerms" className="mt-0.5 size-4 shrink-0 accent-[#0284c7] md:size-3.5" />

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import Loading from '../../../components/common/Loading';
 import FlightSearchSidebar from '../components/FlightSearchSidebar';
 import DateTabBar from '../components/DateTabBar';
@@ -9,6 +9,7 @@ import SelectedFlightBar from '../components/SelectedFlightBar';
 import FlightDetailModal from '../components/FlightDetailModal';
 import flightSearchService from '../services/flightSearchService';
 import { formatCurrency } from '../../../utils/formatters';
+import { resolveRestoredSelection } from '../../booking/utils/bookingHelpers';
 
 /**
  * Trang danh sách chuyến bay – 6.4.6
@@ -20,6 +21,8 @@ import { formatCurrency } from '../../../utils/formatters';
 export default function FlightSearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const navState = location.state || null;
 
   // ---- Đọc query params ----
   const maDi = searchParams.get('maDi') || 'SGN';
@@ -44,7 +47,9 @@ export default function FlightSearchPage() {
   }, [ngayVeParam]);
 
   // ---- Chặng đang chọn cho vé khứ hồi ('di' hoặc 've') ----
-  const [currentLeg, setCurrentLeg] = useState('di');
+  const [currentLeg, setCurrentLeg] = useState(() =>
+    loaiVe === 'roundTrip' && navState?.currentLeg === 've' ? 've' : 'di'
+  );
 
   useEffect(() => {
     if (loaiVe !== 'roundTrip') {
@@ -64,11 +69,17 @@ export default function FlightSearchPage() {
   const [minPriceMapVe, setMinPriceMapVe] = useState(null);
 
   // ---- Lọc + sắp xếp ----
-  const [selectedAirlines, setSelectedAirlines] = useState([]);
-  const [sortKey, setSortKey] = useState('deXuat');
+  const [selectedAirlines, setSelectedAirlines] = useState(() =>
+    Array.isArray(navState?.selectedAirlines) ? navState.selectedAirlines : []
+  );
+  const [sortKey, setSortKey] = useState(() =>
+    typeof navState?.sortKey === 'string' ? navState.sortKey : 'deXuat'
+  );
 
-  // ---- Chuyến đã chọn ----
-  const [chuyenDaChon, setChuyenDaChon] = useState({ di: null, ve: null });
+  // ---- Chuyến đã chọn (khôi phục khi quay lại từ trang thông tin hành khách) ----
+  const [chuyenDaChon, setChuyenDaChon] = useState(() =>
+    resolveRestoredSelection(navState?.restoreSelection, { maDi, maDen, loaiVe })
+  );
 
   // ---- Modal chi tiết ----
   const [modalFlight, setModalFlight] = useState(null);
@@ -649,6 +660,10 @@ export default function FlightSearchPage() {
         soTreEm={soTreEm}
         soEmBe={soEmBe}
         tongTien={tongTien}
+        searchQuery={location.search}
+        selectedAirlines={selectedAirlines}
+        sortKey={sortKey}
+        currentLeg={currentLeg}
       />
 
       {/* ---- Modal chi tiết chuyến bay (6.4.7) ---- */}
