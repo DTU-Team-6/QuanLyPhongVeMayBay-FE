@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AccountSidebar from '../../account/components/AccountSidebar';
 import Loading from '../../../components/common/Loading';
+import BookingDetailModal from '../components/BookingDetailModal';
+import CancelBookingDialog from '../components/CancelBookingDialog';
 import paymentService from '../services/paymentService';
 import { ApiError } from '../../../services/apiClient';
 import { formatCurrency } from '../../../utils/formatters';
@@ -26,6 +28,10 @@ export default function PaymentPage() {
   const [actionError, setActionError] = useState(null);
   const [actionNotice, setActionNotice] = useState(null);
   const [processing, setProcessing] = useState(false);
+  const [detailBookingId, setDetailBookingId] = useState(null);
+  const [cancelTargets, setCancelTargets] = useState([]);
+  const [cancelSubmitting, setCancelSubmitting] = useState(false);
+  const [cancelError, setCancelError] = useState(null);
 
   // Dữ liệu PayPal đã khởi tạo từ BE để hiển thị cả VND & USD trước khi chuyển hướng
   const [paypalPrepared, setPaypalPrepared] = useState(null);
@@ -112,30 +118,65 @@ export default function PaymentPage() {
     setActionError(null);
   };
 
-  const handleCancelSelected = async () => {
-    if (selectedBookings.length === 0) {
+  const openCancelDialog = (bookings) => {
+    if (!Array.isArray(bookings) || bookings.length === 0) {
       setActionError('Vui lòng chọn ít nhất một mã đặt chỗ để hủy.');
       return;
     }
-    setProcessing(true);
     setActionError(null);
     setActionNotice(null);
+    setCancelError(null);
+    setCancelTargets(bookings);
+  };
+
+  const closeCancelDialog = () => {
+    if (cancelSubmitting) return;
+    setCancelTargets([]);
+    setCancelError(null);
+  };
+
+  const handleConfirmCancel = async () => {
+    if (cancelTargets.length === 0 || cancelSubmitting) return;
+
+    setCancelSubmitting(true);
+    setCancelError(null);
+    setActionError(null);
+    setActionNotice(null);
+
+    const targets = [...cancelTargets];
+    const cancelledIds = new Set();
+
     try {
-      for (const item of selectedBookings) {
+      for (const item of targets) {
         await paymentService.cancelBooking(item.datChoId);
+        cancelledIds.add(item.datChoId);
       }
-      setActionNotice('Đã hủy đặt chỗ thành công.');
+      setPaypalPrepared(null);
+      setVnpayPrepared(null);
+      setCancelTargets([]);
+      setCancelError(null);
+      setActionNotice(
+        targets.length === 1
+          ? `Đã hủy mã đặt chỗ ${targets[0].maDatCho} thành công.`
+          : `Đã hủy ${targets.length} mã đặt chỗ thành công.`
+      );
       await loadPendingBookings();
     } catch (err) {
+      if (cancelledIds.size > 0) {
+        setPaypalPrepared(null);
+        setVnpayPrepared(null);
+        setCancelTargets(targets.filter((item) => !cancelledIds.has(item.datChoId)));
+        await loadPendingBookings();
+      }
       if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
-        setActionError(
+        setCancelError(
           'Backend chưa hỗ trợ API hủy vé trực tuyến cho khách hàng. Vui lòng liên hệ tổng đài 1900 6868 để được hỗ trợ.'
         );
       } else {
-        setActionError(err.message || 'Không thể hủy vé lúc này.');
+        setCancelError(err?.message || 'Không thể hủy vé lúc này. Vui lòng thử lại.');
       }
     } finally {
-      setProcessing(false);
+      setCancelSubmitting(false);
     }
   };
 
@@ -315,6 +356,7 @@ export default function PaymentPage() {
                           <th className="py-3.5 px-4">Ngày đặt</th>
                           <th className="py-3.5 px-4">Ngày bay</th>
                           <th className="py-3.5 px-4">Giá tiền</th>
+                          <th className="py-3.5 px-4 text-right">Thao tác</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#f1f5f9] text-[13px] text-[#334155]">
@@ -350,6 +392,25 @@ export default function PaymentPage() {
                               <td className="py-3.5 px-4 font-semibold text-[#0f172a]">
                                 {formatCurrency(item.giaTien)}
                               </td>
+                              <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setDetailBookingId(item.datChoId)}
+                                    className="px-2.5 py-1 rounded-[6px] border border-[#cbd5e1] bg-white text-[11px] font-semibold text-[#334155] hover:border-[#0284c7] hover:text-[#0284c7] hover:bg-[#f0f9ff] transition cursor-pointer whitespace-nowrap"
+                                  >
+                                    Xem chi tiết
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={processing || cancelSubmitting}
+                                    onClick={() => openCancelDialog([item])}
+                                    className="px-2.5 py-1 rounded-[6px] border border-red-200 bg-white text-[11px] font-semibold text-red-600 hover:bg-red-50 hover:border-red-300 transition cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                                  >
+                                    Hủy vé
+                                  </button>
+                                </div>
+                              </td>
                             </tr>
                           );
                         })}
@@ -375,14 +436,18 @@ export default function PaymentPage() {
 
                 <button
                   type="button"
-                  disabled={processing || selectedBookings.length === 0}
-                  onClick={handleCancelSelected}
+                  disabled={processing || cancelSubmitting || selectedBookings.length === 0}
+                  onClick={() => openCancelDialog(selectedBookings)}
                   className="px-4 py-2 bg-white border border-[#cbd5e1] rounded-[8px] text-[13px] font-semibold text-[#475569] hover:bg-[#fef2f2] hover:text-red-600 hover:border-red-300 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
                   </svg>
-                  <span>Hủy vé</span>
+                  <span>
+                    {selectedBookings.length > 1
+                      ? `Hủy vé (${selectedBookings.length})`
+                      : 'Hủy vé'}
+                  </span>
                 </button>
               </div>
             )}
@@ -811,7 +876,7 @@ export default function PaymentPage() {
 
                   <button
                     type="button"
-                    disabled={processing || selectedBookings.length === 0}
+                    disabled={processing || cancelSubmitting || selectedBookings.length === 0}
                     onClick={
                       paymentMethod === 'PAYPAL' && paypalPrepared
                         ? handleOpenPayPal
@@ -845,6 +910,19 @@ export default function PaymentPage() {
           </div>
         </div>
       </div>
+      {detailBookingId && (
+        <BookingDetailModal
+          datChoId={detailBookingId}
+          onClose={() => setDetailBookingId(null)}
+        />
+      )}
+      <CancelBookingDialog
+        bookings={cancelTargets}
+        submitting={cancelSubmitting}
+        error={cancelError}
+        onCancel={closeCancelDialog}
+        onConfirm={handleConfirmCancel}
+      />
     </div>
   );
 }

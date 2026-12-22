@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { mergeProfileIntoPassengers } from '../utils/bookingHelpers';
 
 /**
  * Loại hành khách khớp enum LoaiHanhKhach của BE
@@ -33,11 +34,18 @@ function PassengerFormItem({
     <div className="bg-white rounded-[12px] border border-[#e2e8f0] p-5">
       {/* Header hành khách */}
       <div className="flex items-center gap-3 mb-4">
-        <span className="size-8 bg-[#0284c7] text-white text-[13px] font-bold rounded-full flex items-center justify-center">
+        <span className="size-8 bg-[#0284c7] text-white text-[13px] font-bold rounded-full flex items-center justify-center shrink-0">
           {index + 1}
         </span>
-        <div>
-          <h3 className="text-[14px] font-bold text-[#334155]">Hành khách {index + 1}</h3>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-[14px] font-bold text-[#334155]">Hành khách {index + 1}</h3>
+            {index === 0 && (
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e0f2fe] text-[#0369a1]">
+                Người liên hệ
+              </span>
+            )}
+          </div>
           <p className="text-[12px] text-[#64748b]">
             {loaiMeta.label} · {loaiMeta.moTa}
           </p>
@@ -235,8 +243,11 @@ export default function PassengerForm({
   baggageOptionsVe,
   onPassengersChange,
   errors,
+  quickFillRequest = null,
 }) {
   const [passengers, setPassengers] = useState([]);
+  const passengersRef = useRef([]);
+  const lastQuickFillTokenRef = useRef(null);
 
   useEffect(() => {
     const types = [
@@ -255,12 +266,29 @@ export default function PassengerForm({
       hanhLyBoSungVe: '',
       loaiHanhKhach,
     }));
+    passengersRef.current = list;
     setPassengers(list);
     onPassengersChange && onPassengersChange(list);
   }, [soNguoiLon, soTreEm, soEmBe]);
 
+  useEffect(() => {
+    if (!quickFillRequest?.token || quickFillRequest.token === lastQuickFillTokenRef.current) {
+      return;
+    }
+    const { nextPassengers, appliedKeys } = mergeProfileIntoPassengers(
+      passengersRef.current,
+      quickFillRequest.values
+    );
+    lastQuickFillTokenRef.current = quickFillRequest.token;
+    if (appliedKeys.length === 0) return;
+    passengersRef.current = nextPassengers;
+    setPassengers(nextPassengers);
+    onPassengersChange && onPassengersChange(nextPassengers);
+  }, [quickFillRequest, onPassengersChange]);
+
   const handleItemChange = (index, fieldData) => {
     const next = passengers.map((p, i) => (i === index ? { ...p, ...fieldData } : p));
+    passengersRef.current = next;
     setPassengers(next);
     onPassengersChange && onPassengersChange(next);
   };

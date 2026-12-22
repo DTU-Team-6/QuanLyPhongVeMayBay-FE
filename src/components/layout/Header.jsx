@@ -68,14 +68,15 @@ export default function Header() {
   const isStaffOrAdmin = user?.vaiTro === 'ADMIN' || user?.vaiTro === 'NHAN_VIEN';
   const navLinks = [
     { to: '/', label: 'Trang chủ' },
+    { to: '/chuyen-bay-cua-toi', label: 'Chuyến bay của tôi' },
     { to: '/tin-tuc', label: 'Tin tức' },
     { to: '/khuyen-mai', label: 'Tin khuyến mãi' },
     { to: '/gioi-thieu', label: 'Giới thiệu' },
     { to: '/quy-dinh-hanh-ly', label: 'Quy định hành lý' },
-    { to: isStaffOrAdmin ? '/quan-ly/bao-cao' : '/bao-cao', label: 'Thống kê báo cáo' },
+    ...(isStaffOrAdmin ? [{ to: '/quan-ly/bao-cao', label: 'Thống kê báo cáo' }] : []),
   ];
   const visibleNavLinks = isAuthPage
-    ? navLinks.filter((link) => ['/', '/khuyen-mai', '/gioi-thieu', '/quy-dinh-hanh-ly'].includes(link.to))
+    ? navLinks.filter((link) => ['/', '/chuyen-bay-cua-toi', '/khuyen-mai', '/gioi-thieu', '/quy-dinh-hanh-ly'].includes(link.to))
     : navLinks;
 
   const isActive = (path) => {
@@ -103,7 +104,7 @@ export default function Header() {
         </Link>
 
         {/* Liên kết điều hướng Desktop */}
-        <nav className="hidden md:flex items-center gap-[24px] text-[14px]">
+        <nav className="hidden md:flex items-center gap-[20px] text-[14px] whitespace-nowrap">
           {visibleNavLinks.map((link) => (
             <Link
               key={link.to}

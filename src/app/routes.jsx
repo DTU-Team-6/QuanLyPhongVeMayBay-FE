@@ -3,7 +3,11 @@ import MainLayout from '../components/layout/MainLayout';
 import AdminDashboardPage from '../features/admin/pages/AdminDashboardPage';
 import HomePage from '../features/home/pages/HomePage';
 import ReportPage from '../features/reports/pages/ReportPage';
+import DestinationListPage from '../features/destinations/pages/DestinationListPage';
+import DestinationCreatePage from '../features/destinations/pages/DestinationCreatePage';
 import PlaceholderPage from '../components/common/PlaceholderPage';
+import PolicyPage from '../components/common/PolicyPage';
+import RequireRole from '../components/auth/RequireRole';
 import EmployeePage from '../features/employees/pages/EmployeePage';
 import TicketPage from '../features/tickets/pages/TicketPage';
 import AdminChatPage from '../features/chat/pages/AdminChatPage';
@@ -24,17 +28,107 @@ import PersonalInfoPage from '../features/account/pages/PersonalInfoPage';
 import ChangePasswordPage from '../features/account/pages/ChangePasswordPage';
 
 export const router = createBrowserRouter([
-  { path: '/quan-ly', element: <AdminDashboardPage /> },
+  {
+    path: '/quan-ly',
+    element: (
+      <RequireRole allowedRoles={['ADMIN', 'NHAN_VIEN']}>
+        <AdminDashboardPage />
+      </RequireRole>
+    ),
+  },
   { path: '/admin', element: <Navigate to="/quan-ly" replace /> },
-  { path: '/quan-ly/thong-tin', element: <PersonalInfoPage inAdminShell /> },
-  { path: '/quan-ly/doi-mat-khau', element: <ChangePasswordPage inAdminShell /> },
-  { path: '/quan-ly/bao-cao', element: <ReportPage inAdminShell /> },
-  { path: '/quan-ly-nhan-vien', element: <EmployeePage /> },
-  { path: '/quan-ly-ban-ve', element: <TicketPage /> },
-  { path: '/quan-ly-chat', element: <AdminChatPage /> },
-  { path: '/quan-ly-tin-tuc', element: <AdminNewsListPage /> },
-  { path: '/quan-ly-tin-tuc/them-moi', element: <AdminNewsFormPage mode="create" /> },
-  { path: '/quan-ly-tin-tuc/:id/chinh-sua', element: <AdminNewsFormPage mode="edit" /> },
+  {
+    path: '/quan-ly/thong-tin',
+    element: (
+      <RequireRole allowedRoles={['ADMIN', 'NHAN_VIEN']}>
+        <PersonalInfoPage inAdminShell />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/quan-ly/doi-mat-khau',
+    element: (
+      <RequireRole allowedRoles={['ADMIN', 'NHAN_VIEN']}>
+        <ChangePasswordPage inAdminShell />
+      </RequireRole>
+    ),
+  },
+  // 6.5.4.1 Tạo báo cáo và 6.5.4.2 Kết quả thống kê
+  {
+    path: '/quan-ly/bao-cao',
+    element: (
+      <RequireRole allowedRoles={['ADMIN', 'NHAN_VIEN']}>
+        <ReportPage />
+      </RequireRole>
+    ),
+  },
+  { path: '/bao-cao', element: <Navigate to="/quan-ly/bao-cao" replace /> },
+  { path: '/thong-ke', element: <Navigate to="/quan-ly/bao-cao" replace /> },
+  // 99.7.1 Danh sách điểm đến và 99.7.3 Thêm thông tin điểm đến
+  {
+    path: '/quan-ly-diem-den',
+    element: (
+      <RequireRole allowedRoles={['ADMIN', 'NHAN_VIEN']}>
+        <DestinationListPage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/quan-ly-diem-den/them-moi',
+    element: (
+      <RequireRole allowedRoles={['ADMIN']}>
+        <DestinationCreatePage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/quan-ly-nhan-vien',
+    element: (
+      <RequireRole allowedRoles={['ADMIN']}>
+        <EmployeePage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/quan-ly-ban-ve',
+    element: (
+      <RequireRole allowedRoles={['ADMIN', 'NHAN_VIEN']}>
+        <TicketPage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/quan-ly-chat',
+    element: (
+      <RequireRole allowedRoles={['ADMIN']}>
+        <AdminChatPage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/quan-ly-tin-tuc',
+    element: (
+      <RequireRole allowedRoles={['ADMIN', 'NHAN_VIEN']}>
+        <AdminNewsListPage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/quan-ly-tin-tuc/them-moi',
+    element: (
+      <RequireRole allowedRoles={['ADMIN', 'NHAN_VIEN']}>
+        <AdminNewsFormPage mode="create" />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/quan-ly-tin-tuc/:id/chinh-sua',
+    element: (
+      <RequireRole allowedRoles={['ADMIN', 'NHAN_VIEN']}>
+        <AdminNewsFormPage mode="edit" />
+      </RequireRole>
+    ),
+  },
   {
     path: '/',
     element: <MainLayout />,
@@ -128,14 +222,6 @@ export const router = createBrowserRouter([
         element: <ChangePasswordPage />,
       },
       {
-        path: 'bao-cao',
-        element: <ReportPage />,
-      },
-      {
-        path: 'thong-ke',
-        element: <ReportPage />,
-      },
-      {
         path: 'dang-nhap',
         element: <LoginPage />,
       },
@@ -146,6 +232,18 @@ export const router = createBrowserRouter([
       {
         path: 'auth/callback',
         element: <OAuthCallbackPage />,
+      },
+      {
+        path: 'dieu-khoan',
+        element: <PolicyPage slug="dieu-khoan" />,
+      },
+      {
+        path: 'chinh-sach-bao-mat',
+        element: <PolicyPage slug="chinh-sach-bao-mat" />,
+      },
+      {
+        path: 'quy-dinh-doi-tra',
+        element: <PolicyPage slug="quy-dinh-doi-tra" />,
       },
       {
         path: '*',

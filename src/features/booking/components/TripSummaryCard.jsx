@@ -4,7 +4,7 @@ import { formatLoaiKhoang } from '../../flight-search/components/FlightCard';
 /**
  * Card tóm tắt hành trình đã chọn – hiển thị bên phải trang hành khách (6.4.8)
  */
-export default function TripSummaryCard({ chuyenDi, chuyenVe, loaiVe }) {
+export default function TripSummaryCard({ chuyenDi, chuyenVe, loaiVe, onBackToFlights }) {
   if (!chuyenDi) return null;
 
   const renderChieu = (f, label) => {
@@ -56,6 +56,17 @@ export default function TripSummaryCard({ chuyenDi, chuyenVe, loaiVe }) {
 
       {renderChieu(chuyenDi, 'Chuyến đi')}
       {loaiVe === 'roundTrip' && renderChieu(chuyenVe, 'Chiều về')}
+
+      {onBackToFlights && (
+        <button
+          type="button"
+          onClick={onBackToFlights}
+          className="mt-3 pt-3 border-t border-[#e2e8f0] w-full text-left text-[12px] font-semibold text-[#0284c7] hover:text-[#0369a1] hover:underline flex items-center gap-1.5 transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7] rounded"
+        >
+          <span aria-hidden="true">←</span>
+          Quay lại chọn chuyến bay
+        </button>
+      )}
     </div>
   );
 }

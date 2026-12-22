@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Loading from '../../../components/common/Loading';
+import BookingDetailModal from '../components/BookingDetailModal';
 import paymentService from '../services/paymentService';
 import { formatCurrency } from '../../../utils/formatters';
 import { formatPaymentMethod } from '../utils/paymentFormatters';
@@ -14,6 +15,7 @@ export default function PaymentResultPage({ isCancelled = false }) {
   const [loading, setLoading] = useState(!isCancelled);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [detailBookingCode, setDetailBookingCode] = useState(null);
   const verifiedKeyRef = useRef(null);
 
   useEffect(() => {
@@ -34,7 +36,10 @@ export default function PaymentResultPage({ isCancelled = false }) {
         if (vnpTxnRef || phuongThuc === 'VNPAY') {
           const params = new URLSearchParams(searchParams);
           params.delete('phuongThuc');
-          const res = await paymentService.verifyVnPayCallback(params.toString());
+          const isSimulation = Boolean(vnpTxnRef?.startsWith('VNPSIM') && params.get('vnp_SimToken'));
+          const res = isSimulation
+            ? await paymentService.confirmVnPaySimulation(params.toString())
+            : await paymentService.verifyVnPayCallback(params.toString());
           setResult(res);
         } else if (token || phuongThuc === 'PAYPAL') {
           const res = await paymentService.capturePayPalOrder(token);
@@ -143,9 +148,22 @@ export default function PaymentResultPage({ isCancelled = false }) {
             </div>
 
             <div className="mt-6 flex flex-wrap justify-center gap-3">
+              {result?.maDatCho && (
+                <button
+                  type="button"
+                  onClick={() => setDetailBookingCode(result.maDatCho)}
+                  className="px-5 py-2.5 bg-[#0284c7] text-white text-[13px] font-semibold rounded-[8px] hover:bg-[#0369a1] cursor-pointer"
+                >
+                  Xem chi tiết vé
+                </button>
+              )}
               <Link
                 to="/tai-khoan/lich-su-giao-dich"
-                className="px-5 py-2.5 bg-[#0284c7] text-white text-[13px] font-semibold rounded-[8px] hover:bg-[#0369a1]"
+                className={`px-5 py-2.5 text-[13px] font-semibold rounded-[8px] ${
+                  result?.maDatCho
+                    ? 'border border-[#0284c7] text-[#0284c7] hover:bg-[#f0f9ff]'
+                    : 'bg-[#0284c7] text-white hover:bg-[#0369a1]'
+                }`}
               >
                 Xem lịch sử giao dịch
               </Link>
@@ -167,6 +185,12 @@ export default function PaymentResultPage({ isCancelled = false }) {
           </div>
         )}
       </div>
+      {detailBookingCode && (
+        <BookingDetailModal
+          maDatCho={detailBookingCode}
+          onClose={() => setDetailBookingCode(null)}
+        />
+      )}
     </div>
   );
 }
