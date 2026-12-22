@@ -153,6 +153,14 @@ export function validateReportFilter(filter) {
     errors.reportType = 'Vui lòng chọn loại báo cáo';
   }
 
+  if (filter?.comparePrevious) {
+    const from = Date.parse(filter.comparisonStart);
+    const to = Date.parse(filter.comparisonEnd);
+    if (!Number.isFinite(from)) errors.comparisonStart = 'Vui lòng chọn ngày bắt đầu đối chiếu';
+    if (!Number.isFinite(to)) errors.comparisonEnd = 'Vui lòng chọn ngày kết thúc đối chiếu';
+    if (from > to) errors.comparisonEnd = 'Ngày kết thúc phải từ ngày bắt đầu trở đi';
+  }
+
   return {
     isValid: Object.keys(errors).length === 0,
     errors,
@@ -163,85 +171,18 @@ export function validateReportFilter(filter) {
  * Tính toán % tăng trưởng và chênh lệch giữa hai số
  * @param {number} current
  * @param {number} previous
- * @returns {{ diff: number, percent: number, isPositive: boolean }}
+ * @returns {{ diff: number, percent: number | null, isPositive: boolean }}
  */
 export function calculateGrowth(current, previous) {
   const curr = Number(current) || 0;
   const prev = Number(previous) || 0;
   const diff = curr - prev;
 
-  let percent = 0;
-  if (prev !== 0) {
-    percent = (diff / prev) * 100;
-  } else if (curr > 0) {
-    percent = 100;
-  }
+  const percent = prev === 0 ? (curr === 0 ? 0 : null) : Math.round((diff / prev) * 1000) / 10;
 
   return {
     diff,
-    percent: Math.round(percent * 10) / 10,
+    percent,
     isPositive: diff >= 0,
   };
-}
-
-/**
- * Chuyển dữ liệu báo cáo thành file CSV UTF-8 kèm BOM
- * @param {Object} report
- * @returns {string} CSV content
- */
-export function buildReportCSV(report) {
-  const summary = report?.summary || {};
-  const items = report?.items || [];
-
-  const headers = ['STT', 'Hạng', 'Đối tượng', 'Số đơn đặt chỗ', 'Số vé bán ra', 'Doanh thu (VNĐ)', 'Lợi nhuận (VNĐ)'];
-
-  const rows = items.map((item, index) => [
-    index + 1,
-    `#${index + 1}`,
-    `"${(item.label || item.key || '').replace(/"/g, '""')}"`,
-    item.soDonDatCho || 0,
-    item.soVeBanRa || 0,
-    item.doanhThu || 0,
-    item.loiNhuan || 0,
-  ]);
-
-  // Thêm dòng tổng kết
-  rows.push([
-    '',
-    'TỔNG CỘNG',
-    '',
-    summary.tongSoDonDatCho || 0,
-    summary.tongSoVe || 0,
-    summary.tongDoanhThu || 0,
-    summary.tongLoiNhuan || 0,
-  ]);
-
-  const csvRows = [
-    `"BÁO CÁO DOANH THU PHÒNG VÉ VÂN VIỆT"`,
-    `"Khoảng thời gian: ${report?.startDate || ''} đến ${report?.endDate || ''}"`,
-    `"Loại báo cáo: ${report?.reportType || ''}"`,
-    '',
-    headers.join(','),
-    ...rows.map((row) => row.join(',')),
-  ];
-
-  // Thêm UTF-8 Byte Order Mark (BOM) \uFEFF để Excel hiển thị đúng dấu tiếng Việt
-  return '\uFEFF' + csvRows.join('\r\n');
-}
-
-/**
- * Kích hoạt tải file CSV về trình duyệt
- * @param {string} csvContent
- * @param {string} filename
- */
-export function downloadCSV(csvContent, filename = 'bao-cao-doanh-thu.csv') {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AccountSidebar from '../../account/components/AccountSidebar';
 import Loading from '../../../components/common/Loading';
@@ -6,19 +6,21 @@ import paymentService from '../services/paymentService';
 import { ApiError } from '../../../services/apiClient';
 import { formatCurrency } from '../../../utils/formatters';
 import { formatLocalDate } from '../utils/paymentFormatters';
+import CancelBookingDialog from '../components/CancelBookingDialog';
 
 /**
  * Màn hình 6.4.3 – Thanh toán vé (/tai-khoan/thanh-toan và /dat-ve/thanh-toan)
- * - Lấy danh sách đơn đặt chỗ chờ thanh toán thật từ BE: GET /api/v1/thanh-toan/lich-su?trangThai=CHO_THANH_TOAN
+ * - Lấy danh sách đặt chỗ còn hạn giữ chỗ từ BE.
  * - Hỗ trợ thanh toán qua VNPAY hoặc PayPal (gọi POST /api/v1/thanh-toan/tao-url)
  * - Hiển thị số tiền VND và USD do BE trả về khi thanh toán PayPal
  */
 export default function PaymentPage() {
-  const { state } = useLocation();
+  const { state, key: locationKey } = useLocation();
   const navigate = useNavigate();
 
   const [pendingList, setPendingList] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [paymentBookingId, setPaymentBookingId] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('VNPAY'); // 'VNPAY' | 'PAYPAL'
 
   const [loading, setLoading] = useState(true);
@@ -26,66 +28,123 @@ export default function PaymentPage() {
   const [actionError, setActionError] = useState(null);
   const [actionNotice, setActionNotice] = useState(null);
   const [processing, setProcessing] = useState(false);
+  const [now, setNow] = useState(() => performance.now());
+  // Khi khác null: đang mở hộp thoại xác nhận hủy cho danh sách đơn này.
+  const [cancelCandidates, setCancelCandidates] = useState(null);
 
-  // Dữ liệu PayPal đã khởi tạo từ BE để hiển thị cả VND & USD trước khi chuyển hướng
-  const [paypalPrepared, setPaypalPrepared] = useState(null);
-  // Dữ liệu VNPAY đã khởi tạo từ BE để hiển thị mã QR VNPAY
-  const [vnpayPrepared, setVnpayPrepared] = useState(null);
-  const [vnpayTab, setVnpayTab] = useState('QR'); // 'QR' | 'ATM'
-  const [vnpayBank, setVnpayBank] = useState('NCB');
-  const [vnpayCardNumber, setVnpayCardNumber] = useState('9704198526191432198');
-  const [vnpayCardHolder, setVnpayCardHolder] = useState('NGUYEN VAN A');
-  const [vnpayIssueDate, setVnpayIssueDate] = useState('07/15');
-  const [vnpayOtp, setVnpayOtp] = useState('123456');
-  const [vnpayStep, setVnpayStep] = useState('CARD'); // 'CARD' | 'OTP'
+  const [preparedPayment, setPreparedPayment] = useState(null);
+  const paymentRequest = useRef(0);
+  const bookingRequest = useRef(0);
+  const preselectedId = state?.preselectDatChoId;
+  const outboundBookingId = state?.bookingDi?.id;
+  const returnBookingId = state?.bookingVe?.id;
+  const invalidatePreparedPayment = useCallback(() => {
+    paymentRequest.current += 1;
+    setPreparedPayment(null);
+  }, []);
 
   const loadPendingBookings = useCallback(async () => {
+    const requestId = ++bookingRequest.current;
+    invalidatePreparedPayment();
     setLoading(true);
     setError(null);
+    setActionError(null);
+    setSelectedIds([]);
+    setPaymentBookingId(null);
     try {
       const pageRes = await paymentService.getPendingBookings({ page: 0, size: 50 });
-      const list = Array.isArray(pageRes?.content) ? pageRes.content : [];
+      const observedAt = performance.now();
+      const list = Array.isArray(pageRes?.content) ? pageRes.content.map((item) => ({ ...item, observedAt })) : [];
+      if (requestId !== bookingRequest.current) return;
       setPendingList(list);
 
-      // Tự động chọn đơn vừa đặt từ PassengerInfoPage hoặc từ Lịch sử giao dịch
-      const preferredIds = [];
-      if (state?.bookingDi?.id) preferredIds.push(state.bookingDi.id);
-      if (state?.bookingVe?.id) preferredIds.push(state.bookingVe.id);
-      if (state?.preselectDatChoId) preferredIds.push(state.preselectDatChoId);
+      const requestedIds = [...new Set(
+        (preselectedId == null ? [outboundBookingId, returnBookingId] : [preselectedId])
+          .filter((id) => id != null)
+          .map(String)
+      )];
 
-      const validPreferred = preferredIds.filter((id) => list.some((item) => item.datChoId === id));
-      if (validPreferred.length > 0) {
-        setSelectedIds([validPreferred[0]]);
-      } else if (list.length > 0) {
-        setSelectedIds([list[0].datChoId]);
-      } else {
-        setSelectedIds([]);
+      if (requestedIds.length === 0) {
+        if (list.length > 0) setSelectedIds([list[0].datChoId]);
+        return;
+      }
+
+      const results = await Promise.allSettled(requestedIds.map(async (id) => {
+        const existing = list.find((item) => String(item.datChoId) === id);
+        if (existing) return { booking: existing, fromDetail: false };
+
+        const booking = await paymentService.getPendingBooking(id);
+        if (!booking || String(booking.datChoId) !== id) {
+          throw new Error('Máy chủ không trả về đúng đơn đã chọn.');
+        }
+        return { booking: { ...booking, observedAt: performance.now() }, fromDetail: true };
+      }));
+      if (requestId !== bookingRequest.current) return;
+
+      const loaded = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+      setPendingList([...loaded.filter((item) => item.fromDetail).map((item) => item.booking), ...list]);
+      setSelectedIds(loaded.map((item) => item.booking.datChoId));
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed) {
+        setActionError(failed.reason?.message || 'Không tải được đơn bạn đã chọn. Vui lòng thử lại từ lịch sử giao dịch.');
       }
     } catch (err) {
-      setError(err);
+      if (requestId === bookingRequest.current) setError(err);
     } finally {
-      setLoading(false);
+      if (requestId === bookingRequest.current) setLoading(false);
     }
-  }, [state]);
+  }, [preselectedId, outboundBookingId, returnBookingId, invalidatePreparedPayment]);
 
   useEffect(() => {
     loadPendingBookings();
-  }, [loadPendingBookings]);
+    return () => {
+      bookingRequest.current += 1;
+    };
+  }, [loadPendingBookings, locationKey]);
 
   // Danh sách các đơn đang được tick
   const selectedBookings = useMemo(
     () => pendingList.filter((item) => selectedIds.includes(item.datChoId)),
     [pendingList, selectedIds]
   );
+  const payRoundTrip = selectedBookings.length === 2;
 
-  // Chỉ lấy giaTien từ BE khi chọn đúng 1 đơn (BE thanh toán theo từng datChoId, không tự cộng ở FE)
-  const singleSelectedBooking = selectedBookings.length === 1 ? selectedBookings[0] : null;
+  // Một giao dịch chỉ thanh toán cho một mã, kể cả khi đang tích nhiều đơn.
+  const paymentBooking = selectedBookings.find((item) => item.datChoId === paymentBookingId)
+    ?? selectedBookings.find((item) => item.datChoId === selectedIds[0]);
+  // Tính thời gian còn lại ở máy chủ, rồi đếm theo thời gian đã trôi qua trong trang.
+  const holdAtReceipt = Date.parse(paymentBooking?.hetHanGiuCho) - Date.parse(paymentBooking?.thoiDiemMayChu);
+  const holdDeadline = paymentBooking?.observedAt + holdAtReceipt;
+  const secondsLeft = Number.isFinite(holdDeadline) ? Math.max(0, Math.ceil((holdDeadline - now) / 1000)) : null;
+  const holdExpired = secondsLeft === 0;
+  const minutesText = String(Math.floor((secondsLeft ?? 0) / 60)).padStart(2, '0');
+  const secondsText = String((secondsLeft ?? 0) % 60).padStart(2, '0');
+
+  useEffect(() => {
+    if (!Number.isFinite(holdDeadline)) return;
+    setNow(performance.now());
+    const timer = window.setInterval(() => {
+      const current = performance.now();
+      setNow(current);
+      if (current >= holdDeadline) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [holdDeadline]);
+
+  const currentPayment = paymentBooking
+    && preparedPayment
+    && preparedPayment.datChoId === paymentBooking.datChoId
+    && preparedPayment.phuongThuc === paymentMethod
+    ? preparedPayment
+    : null;
+  const paypalPrepared = paymentMethod === 'PAYPAL' ? currentPayment : null;
+  const vnpayPrepared = paymentMethod === 'VNPAY' ? currentPayment : null;
 
   const isAllSelected = pendingList.length > 0 && selectedIds.length === pendingList.length;
 
   const toggleSelectOne = (datChoId) => {
-    setPaypalPrepared(null);
-    setVnpayPrepared(null);
+    if (processing) return;
+    invalidatePreparedPayment();
     setActionError(null);
     setActionNotice(null);
     setSelectedIds((prev) =>
@@ -94,8 +153,8 @@ export default function PaymentPage() {
   };
 
   const toggleSelectAll = () => {
-    setPaypalPrepared(null);
-    setVnpayPrepared(null);
+    if (processing) return;
+    invalidatePreparedPayment();
     setActionError(null);
     setActionNotice(null);
     if (isAllSelected) {
@@ -106,9 +165,9 @@ export default function PaymentPage() {
   };
 
   const handleMethodChange = (method) => {
+    if (processing) return;
     setPaymentMethod(method);
-    setPaypalPrepared(null);
-    setVnpayPrepared(null);
+    invalidatePreparedPayment();
     setActionError(null);
   };
 
@@ -117,46 +176,91 @@ export default function PaymentPage() {
       setActionError('Vui lòng chọn ít nhất một mã đặt chỗ để hủy.');
       return;
     }
+    // Mở hộp thoại xác nhận; chỉ thực sự hủy khi người dùng bấm xác nhận.
+    setActionError(null);
+    setActionNotice(null);
+    setCancelCandidates(selectedBookings);
+  };
+
+  const confirmCancel = async (bookings) => {
+    const list = Array.isArray(bookings) ? bookings : [];
+    if (list.length === 0) {
+      setCancelCandidates(null);
+      return;
+    }
+    invalidatePreparedPayment();
     setProcessing(true);
     setActionError(null);
     setActionNotice(null);
     try {
-      for (const item of selectedBookings) {
-        await paymentService.cancelBooking(item.datChoId);
+      const outcomes = await Promise.allSettled(list.map((item) => paymentService.cancelBooking(item.datChoId)));
+      const cancelledIds = new Set();
+      const failures = [];
+      outcomes.forEach((outcome, index) => {
+        const booking = list[index];
+        if (outcome.status === 'fulfilled') {
+          cancelledIds.add(booking.datChoId);
+        } else {
+          failures.push({ booking, message: outcome.reason?.message || 'Không thể hủy đơn đặt chỗ.' });
+        }
+      });
+      if (cancelledIds.size > 0) {
+        setPendingList((current) => current.filter((booking) => !cancelledIds.has(booking.datChoId)));
+        setSelectedIds((current) => current.filter((id) => !cancelledIds.has(id)));
+        setActionNotice(`Đã hủy ${cancelledIds.size} đơn đặt chỗ.`);
       }
-      setActionNotice('Đã hủy đặt chỗ thành công.');
-      await loadPendingBookings();
-    } catch (err) {
-      if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
-        setActionError(
-          'Backend chưa hỗ trợ API hủy vé trực tuyến cho khách hàng. Vui lòng liên hệ tổng đài 1900 6868 để được hỗ trợ.'
-        );
-      } else {
-        setActionError(err.message || 'Không thể hủy vé lúc này.');
+      if (failures.length > 0) {
+        setCancelCandidates(failures.map(({ booking }) => booking));
+        const successful = cancelledIds.size > 0 ? `Đã hủy ${cancelledIds.size} đơn. ` : '';
+        const errors = failures.map(({ booking, message }) => `${booking.maDatCho} — ${message}`);
+        throw new Error(`${successful}Chưa hủy được ${errors.join(' · ')}`);
       }
+      setCancelCandidates(null);
     } finally {
       setProcessing(false);
     }
   };
 
   const handleProceedPayment = async () => {
-    if (selectedBookings.length === 0) {
+    if (processing) return;
+    if (!paymentBooking) {
       setActionError('Vui lòng chọn một mã đặt chỗ cần thanh toán.');
       return;
     }
-    if (selectedBookings.length > 1) {
-      setActionError(
-        'Mỗi giao dịch thanh toán áp dụng cho 1 mã đặt chỗ. Vui lòng chỉ chọn 1 mã đặt chỗ để thanh toán.'
-      );
+    if (Number.isFinite(holdDeadline) && performance.now() >= holdDeadline) {
+      setActionError('Đơn đã hết thời hạn giữ chỗ. Vui lòng đặt vé lại.');
       return;
     }
 
-    const target = selectedBookings[0];
+    const requestId = ++paymentRequest.current;
     setProcessing(true);
     setActionError(null);
     setActionNotice(null);
 
     try {
+      let targetId = paymentBooking.datChoId;
+      if (payRoundTrip) {
+        const [first, second] = selectedBookings;
+        const combined = await paymentService.mergeRoundTrip(first.datChoId, second.datChoId);
+        if (requestId !== paymentRequest.current) return;
+        const outbound = selectedBookings.find((booking) => booking.datChoId === combined?.id);
+        if (!outbound) throw new Error('Máy chủ không trả về đúng mã khứ hồi.');
+
+        targetId = combined.id;
+        const roundTrip = {
+          ...outbound,
+          maDatCho: combined.maDatCho,
+          giaTien: combined.tongGiaBan,
+          tuyenBay: outbound.tuyenBay?.replace('→', '⇄'),
+        };
+        setPendingList((current) => current.flatMap((booking) => {
+          if (booking.datChoId === targetId) return [roundTrip];
+          return selectedIds.includes(booking.datChoId) ? [] : [booking];
+        }));
+        setSelectedIds([targetId]);
+        setPaymentBookingId(targetId);
+      }
+
       const origin = window.location.origin;
       const returnUrl =
         paymentMethod === 'VNPAY'
@@ -164,24 +268,23 @@ export default function PaymentPage() {
           : `${origin}/dat-ve/thanh-toan/ket-qua?phuongThuc=PAYPAL`;
 
       const paymentRes = await paymentService.createPaymentUrl({
-        datChoId: target.datChoId,
+        datChoId: targetId,
         phuongThuc: paymentMethod,
         returnUrl,
       });
 
-      if (!paymentRes?.paymentUrl) {
-        setActionError('Máy chủ không trả về đường dẫn thanh toán.');
+      if (requestId !== paymentRequest.current) return;
+
+      if (!paymentRes?.paymentUrl
+          || paymentRes.datChoId !== targetId
+          || paymentRes.phuongThuc !== paymentMethod) {
+        setActionError('Máy chủ không trả về đường dẫn cho đơn và phương thức đã chọn.');
         return;
       }
 
-      if (paymentMethod === 'PAYPAL') {
-        // Quy tắc bắt buộc: hiển thị cả VND và USD do BE trả về trước khi thanh toán PayPal
-        setPaypalPrepared(paymentRes);
-      } else {
-        // Hiển thị khung thanh toán quét mã VNPAY-QR
-        setVnpayPrepared(paymentRes);
-      }
+      setPreparedPayment(paymentRes);
     } catch (err) {
+      if (requestId !== paymentRequest.current) return;
       if (err instanceof ApiError && (err.status === 401 || err.code === 'UNAUTHORIZED')) {
         setActionError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để thanh toán.');
       } else {
@@ -202,7 +305,7 @@ export default function PaymentPage() {
     window.location.href = vnpayPrepared.paymentUrl;
   };
 
-  const highlightBooking = singleSelectedBooking || pendingList[0] || null;
+  const highlightBooking = payRoundTrip ? null : paymentBooking;
 
   return (
     <div className="w-full bg-[#f8fafc] min-h-[calc(100vh-72px)] py-6 px-4 lg:px-8">
@@ -241,6 +344,9 @@ export default function PaymentPage() {
                 </span>
                 <span>
                   Mã đặt chỗ <strong className="font-bold">{highlightBooking.maDatCho}</strong> đang chờ thanh toán.
+                  {secondsLeft != null && (holdExpired
+                    ? ' Đã hết thời hạn tạo giao dịch mới.'
+                    : <> Còn <span className="font-semibold tabular-nums">{minutesText}:{secondsText}</span> để tạo giao dịch.</>)}
                 </span>
               </div>
             )}
@@ -414,24 +520,47 @@ export default function PaymentPage() {
                           : `Đã chọn ${selectedBookings.length} đơn (${selectedBookings.map((b) => b.maDatCho).join(', ')})`}
                     </p>
                     <p className="text-[12px] text-[#64748b] mt-0.5">
-                      {singleSelectedBooking
-                        ? `${singleSelectedBooking.tuyenBay || ''} · Ngày bay ${formatLocalDate(singleSelectedBooking.ngayBay)}`
-                        : selectedBookings.length > 1
-                          ? 'Vui lòng chọn 1 mã đặt chỗ mỗi lần thanh toán qua cổng trực tuyến'
-                          : 'Tick chọn mã đặt chỗ ở bảng phía trên để thanh toán'}
+                      {payRoundTrip
+                        ? 'Hai chiều khứ hồi sẽ được thanh toán trong một giao dịch.'
+                        : paymentBooking
+                          ? `${paymentBooking.maDatCho} · ${paymentBooking.tuyenBay || ''} · Ngày bay ${formatLocalDate(paymentBooking.ngayBay)}`
+                          : 'Tích mã đặt chỗ ở bảng phía trên để thanh toán'}
                     </p>
                   </div>
 
                   <div className="text-right">
-                    {singleSelectedBooking ? (
+                    {paymentBooking && !payRoundTrip ? (
                       <p className="text-[24px] font-bold text-[#f97316]">
-                        {formatCurrency(singleSelectedBooking.giaTien)}
+                        {formatCurrency(paymentBooking.giaTien)}
                       </p>
                     ) : (
                       <p className="text-[14px] font-semibold text-[#94a3b8]">—</p>
                     )}
                   </div>
                 </div>
+
+                {selectedBookings.length > 2 && (
+                  <fieldset className="mt-4" disabled={processing}>
+                    <legend className="text-[13px] font-semibold text-[#334155]">Mã đặt chỗ thanh toán lần này</legend>
+                    <div className="mt-2 flex flex-wrap gap-3">
+                      {selectedBookings.map((booking) => (
+                        <label key={booking.datChoId} className="flex items-center gap-2 rounded-[8px] border border-[#cbd5e1] px-3 py-2 text-[13px] text-[#334155]">
+                          <input
+                            type="radio"
+                            name="payment-booking"
+                            checked={booking.datChoId === paymentBooking?.datChoId}
+                            onChange={() => {
+                              invalidatePreparedPayment();
+                              setActionError(null);
+                              setPaymentBookingId(booking.datChoId);
+                            }}
+                          />
+                          {booking.maDatCho} · {booking.tuyenBay}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
 
                 {/* Lựa chọn cổng thanh toán */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
@@ -488,294 +617,12 @@ export default function PaymentPage() {
                   </button>
                 </div>
 
-                {/* Hộp hiển thị VNPAY Sandbox Gateway */}
-                {paymentMethod === 'VNPAY' && vnpayPrepared && (
-                  <div className="mt-4 bg-[#f8fafc] border border-[#cbd5e1] rounded-[12px] p-5 flex flex-col gap-4 shadow-sm">
-                    {/* Header thông tin thanh toán VNPay */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#e2e8f0] pb-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex items-center justify-center size-8 rounded-lg bg-[#ed1c24] text-white font-extrabold text-[12px] shadow-xs">
-                          VN
-                        </span>
-                        <div>
-                          <p className="text-[14px] font-bold text-[#0f172a]">
-                            Cổng thanh toán VNPAY Sandbox ({vnpayPrepared.maDatCho})
-                          </p>
-                          <p className="text-[11px] text-[#64748b]">
-                            Hỗ trợ Quét mã QR và Thẻ ATM / Tài khoản ngân hàng nội địa
-                          </p>
-                        </div>
-                      </div>
-                      <div className="text-left sm:text-right">
-                        <span className="text-[11px] text-[#64748b] block">Số tiền cần thanh toán</span>
-                        <span className="text-[18px] font-bold text-[#ed1c24]">
-                          {formatCurrency(vnpayPrepared.soTienVnd)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Tabs chuyển đổi giữa VNPAY-QR và Thẻ ATM nội địa */}
-                    <div className="flex border-b border-[#e2e8f0] gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setVnpayTab('QR')}
-                        className={`pb-2.5 px-3 text-[13px] font-bold transition-colors cursor-pointer border-b-2 flex items-center gap-1.5 ${
-                          vnpayTab === 'QR'
-                            ? 'border-[#ed1c24] text-[#ed1c24]'
-                            : 'border-transparent text-[#64748b] hover:text-[#0f172a]'
-                        }`}
-                      >
-                        <span>📱 Quét mã VNPAY-QR</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setVnpayTab('ATM')}
-                        className={`pb-2.5 px-3 text-[13px] font-bold transition-colors cursor-pointer border-b-2 flex items-center gap-1.5 ${
-                          vnpayTab === 'ATM'
-                            ? 'border-[#ed1c24] text-[#ed1c24]'
-                            : 'border-transparent text-[#64748b] hover:text-[#0f172a]'
-                        }`}
-                      >
-                        <span>💳 Thẻ ATM nội địa (NCB Sandbox)</span>
-                      </button>
-                    </div>
-
-                    {/* NỘI DUNG TAB 1: VNPAY-QR */}
-                    {vnpayTab === 'QR' && (
-                      <>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
-                          {/* Cột trái: Khung hiển thị mã QR */}
-                          <div className="flex flex-col items-center justify-center p-4 bg-white rounded-[10px] border border-[#e2e8f0] shadow-xs">
-                            <div className="relative p-2 bg-white rounded-lg border-2 border-[#005baA] shadow-inner">
-                              <img
-                                src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(vnpayPrepared.paymentUrl)}`}
-                                alt="Mã VNPAY-QR"
-                                className="size-[200px] object-contain rounded"
-                              />
-                              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                <span className="bg-white/95 text-[#005baA] font-extrabold text-[10px] px-1.5 py-0.5 rounded shadow-xs border border-[#005baA]/30">
-                                  VNPAY-QR
-                                </span>
-                              </div>
-                            </div>
-                            <p className="text-[12px] font-semibold text-[#0f172a] mt-2.5">
-                              Quét mã để thanh toán
-                            </p>
-                            <p className="text-[10px] text-[#64748b] text-center mt-0.5">
-                              Hỗ trợ Vietcombank, BIDV, VietinBank, Agribank, MBBank, Momo...
-                            </p>
-                          </div>
-
-                          {/* Cột phải: Thông tin giao dịch & hướng dẫn */}
-                          <div className="flex flex-col gap-3 text-[12px]">
-                            <div className="bg-white p-3 rounded-[8px] border border-[#e2e8f0] space-y-1.5">
-                              <div className="flex justify-between">
-                                <span className="text-[#64748b]">Mã đặt chỗ:</span>
-                                <span className="font-mono font-bold text-[#0f172a]">{vnpayPrepared.maDatCho}</span>
-                              </div>
-                              <div className="flex justify-between">
-                                <span className="text-[#64748b]">Mã giao dịch:</span>
-                                <span className="font-mono text-[#0f172a] text-[11px]">{vnpayPrepared.maGiaoDich}</span>
-                              </div>
-                              <div className="flex justify-between">
-                                <span className="text-[#64748b]">Đơn vị thụ hưởng:</span>
-                                <span className="font-semibold text-[#0f172a]">PHÒNG VÉ VÂN VIỆT</span>
-                              </div>
-                              <div className="flex justify-between">
-                                <span className="text-[#64748b]">Nội dung:</span>
-                                <span className="font-mono text-[11px] text-[#0369a1]">Thanh toan ve {vnpayPrepared.maDatCho}</span>
-                              </div>
-                            </div>
-
-                            <div className="bg-[#f0f9ff] p-3 rounded-[8px] border border-[#bae6fd] text-[11px] text-[#0369a1] space-y-1">
-                              <p className="font-bold">📱 Hướng dẫn thanh toán:</p>
-                              <p>1. Mở App ngân hàng hoặc ví VNPAY trên điện thoại</p>
-                              <p>2. Chọn tính năng <strong>Quét mã QR</strong> và quét hình bên trái</p>
-                              <p>3. Kiểm tra số tiền và xác nhận giao dịch trên App</p>
-                            </div>
-                          </div>
-                        </div>
-                      </>
-                    )}
-
-                    {/* NỘI DUNG TAB 2: THẺ ATM NỘI ĐỊA (NCB SANDBOX) */}
-                    {vnpayTab === 'ATM' && (
-                      <div className="flex flex-col gap-4">
-                        {/* Banner Sandbox Test */}
-                        <div className="bg-[#fef2f2] border border-[#fecaca] rounded-[8px] p-3 text-[12px] text-[#991b1b] flex items-center justify-between flex-wrap gap-2">
-                          <div>
-                            <strong>Môi trường thử nghiệm VNPAY Sandbox:</strong> Bạn có thể kiểm thử luồng thanh toán ATM bằng thẻ test NCB chính thức mà không phát sinh chi phí thật.
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setVnpayBank('NCB');
-                              setVnpayCardNumber('9704198526191432198');
-                              setVnpayCardHolder('NGUYEN VAN A');
-                              setVnpayIssueDate('07/15');
-                              setVnpayOtp('123456');
-                            }}
-                            className="px-3 py-1 bg-[#ed1c24] text-white font-bold text-[11px] rounded-[6px] hover:bg-[#c9141b] cursor-pointer shadow-xs"
-                          >
-                            ⚡ Điền nhanh thẻ test NCB
-                          </button>
-                        </div>
-
-                        {/* Chọn ngân hàng */}
-                        <div>
-                          <label className="text-[12px] font-bold text-[#0f172a] block mb-2">
-                            Chọn ngân hàng thanh toán:
-                          </label>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">
-                            {[
-                              { code: 'NCB', name: 'NCB (Test Sandbox)', badge: 'Sandbox' },
-                              { code: 'VCB', name: 'Vietcombank' },
-                              { code: 'BIDV', name: 'BIDV' },
-                              { code: 'CTG', name: 'VietinBank' },
-                              { code: 'AGB', name: 'Agribank' },
-                              { code: 'MB', name: 'MBBank' },
-                            ].map((b) => (
-                              <button
-                                key={b.code}
-                                type="button"
-                                onClick={() => setVnpayBank(b.code)}
-                                className={`p-2.5 rounded-[8px] border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1 ${
-                                  vnpayBank === b.code
-                                    ? 'border-[#ed1c24] bg-white ring-2 ring-[#ed1c24]/20 shadow-xs'
-                                    : 'border-[#e2e8f0] bg-white hover:border-[#cbd5e1]'
-                                }`}
-                              >
-                                <span className="font-bold text-[12px] text-[#0f172a]">{b.code}</span>
-                                <span className="text-[10px] text-[#64748b] truncate w-full">{b.name}</span>
-                                {b.badge && (
-                                  <span className="text-[9px] font-bold px-1.5 py-0.2 bg-[#fee2e2] text-[#ed1c24] rounded-full">
-                                    {b.badge}
-                                  </span>
-                                )}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Bước 1: Nhập thông tin thẻ */}
-                        {vnpayStep === 'CARD' ? (
-                          <div className="bg-white p-4 rounded-[10px] border border-[#e2e8f0] flex flex-col gap-3">
-                            <h3 className="text-[13px] font-bold text-[#0f172a] border-b border-[#f1f5f9] pb-2">
-                              Thông tin thẻ ATM ({vnpayBank})
-                            </h3>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12px]">
-                              <div>
-                                <label className="text-[#64748b] block mb-1">Số thẻ ATM:</label>
-                                <input
-                                  type="text"
-                                  value={vnpayCardNumber}
-                                  onChange={(e) => setVnpayCardNumber(e.target.value)}
-                                  placeholder="9704198526191432198"
-                                  className="w-full px-3 py-2 border border-[#cbd5e1] rounded-[6px] font-mono text-[13px] focus:outline-none focus:border-[#ed1c24]"
-                                />
-                                <span className="text-[10px] text-[#94a3b8] mt-0.5 block">
-                                  Thẻ test NCB: 9704198526191432198
-                                </span>
-                              </div>
-
-                              <div>
-                                <label className="text-[#64748b] block mb-1">Tên in trên thẻ (không dấu):</label>
-                                <input
-                                  type="text"
-                                  value={vnpayCardHolder}
-                                  onChange={(e) => setVnpayCardHolder(e.target.value.toUpperCase())}
-                                  placeholder="NGUYEN VAN A"
-                                  className="w-full px-3 py-2 border border-[#cbd5e1] rounded-[6px] font-mono text-[13px] uppercase focus:outline-none focus:border-[#ed1c24]"
-                                />
-                                <span className="text-[10px] text-[#94a3b8] mt-0.5 block">
-                                  Chủ thẻ test: NGUYEN VAN A
-                                </span>
-                              </div>
-
-                              <div>
-                                <label className="text-[#64748b] block mb-1">Ngày phát hành (MM/YY):</label>
-                                <input
-                                  type="text"
-                                  value={vnpayIssueDate}
-                                  onChange={(e) => setVnpayIssueDate(e.target.value)}
-                                  placeholder="07/15"
-                                  className="w-full px-3 py-2 border border-[#cbd5e1] rounded-[6px] font-mono text-[13px] focus:outline-none focus:border-[#ed1c24]"
-                                />
-                                <span className="text-[10px] text-[#94a3b8] mt-0.5 block">
-                                  Ngày test: 07/15
-                                </span>
-                              </div>
-
-                              <div className="flex flex-col justify-end">
-                                <button
-                                  type="button"
-                                  onClick={() => setVnpayStep('OTP')}
-                                  className="w-full py-2 bg-[#ed1c24] hover:bg-[#c9141b] text-white text-[13px] font-bold rounded-[6px] transition cursor-pointer shadow-xs"
-                                >
-                                  Tiếp tục xác thực OTP →
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          /* Bước 2: Nhập OTP */
-                          <div className="bg-white p-4 rounded-[10px] border border-[#e2e8f0] flex flex-col gap-3">
-                            <div className="flex items-center justify-between border-b border-[#f1f5f9] pb-2">
-                              <h3 className="text-[13px] font-bold text-[#0f172a]">
-                                Xác thực OTP ngân hàng {vnpayBank}
-                              </h3>
-                              <span className="text-[11px] text-[#0284c7] font-semibold">
-                                Số tiền: {formatCurrency(vnpayPrepared.soTienVnd)}
-                              </span>
-                            </div>
-
-                            <p className="text-[12px] text-[#475569]">
-                              Mã xác thực OTP đã được gửi về số điện thoại đăng ký SMS Banking giả lập: <strong>098***1234</strong>
-                            </p>
-
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                              <div className="flex-1 max-w-xs">
-                                <label className="text-[11px] text-[#64748b] block mb-1">Nhập mã OTP:</label>
-                                <input
-                                  type="text"
-                                  value={vnpayOtp}
-                                  onChange={(e) => setVnpayOtp(e.target.value)}
-                                  placeholder="123456"
-                                  maxLength={6}
-                                  className="w-full px-3 py-2 border border-[#cbd5e1] rounded-[6px] font-mono text-[16px] tracking-widest text-center font-bold focus:outline-none focus:border-[#ed1c24]"
-                                />
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() => setVnpayOtp('123456')}
-                                className="px-3 py-2 bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#334155] text-[12px] font-semibold rounded-[6px] cursor-pointer self-end sm:self-auto"
-                              >
-                                ⚡ Điền OTP test (123456)
-                              </button>
-                            </div>
-
-                            <div className="flex items-center gap-2 pt-2 border-t border-[#f1f5f9]">
-                              <button
-                                type="button"
-                                onClick={() => setVnpayStep('CARD')}
-                                className="px-4 py-2 border border-[#cbd5e1] text-[#475569] hover:bg-[#f8fafc] text-[12px] font-semibold rounded-[6px] cursor-pointer"
-                              >
-                                ← Quay lại sửa thông tin thẻ
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => { window.location.href = vnpayPrepared.paymentUrl; }}
-                                className="px-5 py-2 bg-[#ed1c24] hover:bg-[#c9141b] text-white text-[13px] font-bold rounded-[6px] transition cursor-pointer shadow-xs flex items-center gap-1.5"
-                              >
-                                <span>Xác nhận thanh toán Thẻ NCB →</span>
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                {vnpayPrepared && (
+                  <div className="mt-4 rounded-[10px] border border-[#bae6fd] bg-[#f0f9ff] p-4 text-[13px] text-[#334155]">
+                    <p className="font-semibold text-[#0369a1]">
+                      Đơn {vnpayPrepared.maDatCho} · {formatCurrency(vnpayPrepared.soTienVnd)}
+                    </p>
+                    <p className="mt-1">Mở cổng VNPay để chọn cách thanh toán và xác thực giao dịch.</p>
                   </div>
                 )}
 
@@ -811,7 +658,7 @@ export default function PaymentPage() {
 
                   <button
                     type="button"
-                    disabled={processing || selectedBookings.length === 0}
+                    disabled={processing || !paymentBooking || (holdExpired && !currentPayment)}
                     onClick={
                       paymentMethod === 'PAYPAL' && paypalPrepared
                         ? handleOpenPayPal
@@ -833,7 +680,7 @@ export default function PaymentPage() {
                         </svg>
                         <span>
                           {paymentMethod === 'VNPAY'
-                            ? (vnpayPrepared ? 'Thanh toán' : 'Thanh toán qua VNPAY')
+                            ? (vnpayPrepared ? 'Mở cổng VNPay' : 'Thanh toán qua VNPAY')
                             : (paypalPrepared ? 'Thanh toán' : 'Thanh toán qua PayPal')}
                         </span>
                       </>
@@ -845,6 +692,14 @@ export default function PaymentPage() {
           </div>
         </div>
       </div>
+
+      {cancelCandidates && (
+        <CancelBookingDialog
+          bookings={cancelCandidates}
+          onCancel={() => setCancelCandidates(null)}
+          onConfirm={confirmCancel}
+        />
+      )}
     </div>
   );
 }

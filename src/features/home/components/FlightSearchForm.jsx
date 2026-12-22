@@ -4,6 +4,8 @@ import arrowLeftRightIcon from '../../../assets/arrow-left-right.svg';
 import chevronDownIcon from '../../../assets/chevron-down.svg';
 import chevronUpIcon from '../../../assets/chevron-up.svg';
 import searchIcon from '../../../assets/search.svg';
+import { tinhGioiHanKhach, MAX_TONG_KHACH } from '../../../utils/passengerRules';
+import { getVietnamDate, shiftCalendarDate } from '../../../utils/formatters';
 
 const AIRPORTS = [
   { code: 'SGN', city: 'TP. Hồ Chí Minh', name: 'Tân Sơn Nhất' },
@@ -25,21 +27,14 @@ export default function FlightSearchForm({ onSearch }) {
   const navigate = useNavigate();
 
   const [tripType, setTripType] = useState('roundTrip'); // 'oneWay' | 'roundTrip'
-  const [cabinClass, setCabinClass] = useState('Phổ thông');
+  const [loaiKhoang, setLoaiKhoang] = useState('');
   const [maDi, setMaDi] = useState('SGN');
   const [maDen, setMaDen] = useState('HAN');
 
   // Ngày khởi hành mặc định (hôm nay hoặc ngày mai)
-  const today = new Date();
-  const defaultDeparture = new Date(today);
-  defaultDeparture.setDate(today.getDate() + 1);
-  const defaultReturn = new Date(today);
-  defaultReturn.setDate(today.getDate() + 4);
-
-  const formatDateValue = (d) => d.toISOString().split('T')[0];
-
-  const [ngayDi, setNgayDi] = useState(formatDateValue(defaultDeparture));
-  const [ngayVe, setNgayVe] = useState(formatDateValue(defaultReturn));
+  const today = getVietnamDate();
+  const [ngayDi, setNgayDi] = useState(() => shiftCalendarDate(today, 1));
+  const [ngayVe, setNgayVe] = useState(() => shiftCalendarDate(today, 4));
 
   // Bộ chọn hành khách
   const [passengerDropdownOpen, setPassengerDropdownOpen] = useState(false);
@@ -67,15 +62,19 @@ export default function FlightSearchForm({ onSearch }) {
     if (tripType === 'roundTrip' && ngayVe) {
       query.append('ngayVe', ngayVe);
     }
+    if (loaiKhoang) query.set('loaiKhoang', loaiKhoang);
 
     if (onSearch) {
-      onSearch({ maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, soEmBe, tripType });
+      onSearch({ maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, soEmBe, tripType, loaiKhoang });
     } else {
       navigate(`/chuyen-bay?${query.toString()}`);
     }
   };
 
   const passengerSummary = `${soNguoiLon} người lớn • ${soTreEm} trẻ em • ${soEmBe} em bé`;
+
+  // Giới hạn số khách dùng chung với Backend: tổng tối đa 9, em bé không quá người lớn.
+  const gioiHanKhach = tinhGioiHanKhach({ soNguoiLon, soTreEm, soEmBe });
 
   return (
     <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-6 shadow-[0px_4px_16px_0px_rgba(15,23,42,0.03)] w-full">
@@ -118,9 +117,12 @@ export default function FlightSearchForm({ onSearch }) {
             </span>
           </label>
 
-          <div className="ml-auto bg-[#f1f5f9] px-2.5 py-1 rounded-full text-[12px] font-semibold text-[#64748b]">
-            {cabinClass}
-          </div>
+          <select aria-label="Hạng vé" value={loaiKhoang} onChange={(event) => setLoaiKhoang(event.target.value)}
+            className="ml-auto rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-700">
+            <option value="">Tất cả hạng vé</option>
+            <option value="PHO_THONG">Phổ thông</option>
+            <option value="THUONG_GIA">Thương gia</option>
+          </select>
         </div>
 
         {/* Điểm đi và Điểm đến */}
@@ -195,7 +197,7 @@ export default function FlightSearchForm({ onSearch }) {
             <input
               type="date"
               value={ngayDi}
-              min={formatDateValue(new Date())}
+              min={today}
               onChange={(e) => setNgayDi(e.target.value)}
               className="w-full h-[40px] px-3 bg-white border border-[#cbd5e1] rounded-[8px] text-[14px] text-[#0f172a] focus:outline-hidden focus:border-[#0284c7] cursor-pointer"
             />
@@ -250,7 +252,7 @@ export default function FlightSearchForm({ onSearch }) {
                 <div className="flex items-center gap-4 text-[14px]">
                   <button
                     type="button"
-                    disabled={soNguoiLon <= 1}
+                    disabled={!gioiHanKhach.giamNguoiLon}
                     onClick={() => setSoNguoiLon(soNguoiLon - 1)}
                     className="size-7 rounded-md bg-white border border-[#cbd5e1] text-[#0284c7] font-semibold flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -261,7 +263,7 @@ export default function FlightSearchForm({ onSearch }) {
                   </span>
                   <button
                     type="button"
-                    disabled={soNguoiLon >= 9}
+                    disabled={!gioiHanKhach.tangNguoiLon}
                     onClick={() => setSoNguoiLon(soNguoiLon + 1)}
                     className="size-7 rounded-md bg-white border border-[#cbd5e1] text-[#0284c7] font-semibold flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -279,7 +281,7 @@ export default function FlightSearchForm({ onSearch }) {
                 <div className="flex items-center gap-4 text-[14px]">
                   <button
                     type="button"
-                    disabled={soTreEm <= 0}
+                    disabled={!gioiHanKhach.giamTreEm}
                     onClick={() => setSoTreEm(soTreEm - 1)}
                     className="size-7 rounded-md bg-white border border-[#cbd5e1] text-[#0284c7] font-semibold flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -290,7 +292,7 @@ export default function FlightSearchForm({ onSearch }) {
                   </span>
                   <button
                     type="button"
-                    disabled={soTreEm >= 9}
+                    disabled={!gioiHanKhach.tangTreEm}
                     onClick={() => setSoTreEm(soTreEm + 1)}
                     className="size-7 rounded-md bg-white border border-[#cbd5e1] text-[#0284c7] font-semibold flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -308,7 +310,7 @@ export default function FlightSearchForm({ onSearch }) {
                 <div className="flex items-center gap-4 text-[14px]">
                   <button
                     type="button"
-                    disabled={soEmBe <= 0}
+                    disabled={!gioiHanKhach.giamEmBe}
                     onClick={() => setSoEmBe(soEmBe - 1)}
                     className="size-7 rounded-md bg-white border border-[#cbd5e1] text-[#0284c7] font-semibold flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -319,7 +321,7 @@ export default function FlightSearchForm({ onSearch }) {
                   </span>
                   <button
                     type="button"
-                    disabled={soEmBe >= soNguoiLon}
+                    disabled={!gioiHanKhach.tangEmBe}
                     onClick={() => setSoEmBe(soEmBe + 1)}
                     className="size-7 rounded-md bg-white border border-[#cbd5e1] text-[#0284c7] font-semibold flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -328,6 +330,11 @@ export default function FlightSearchForm({ onSearch }) {
                 </div>
               </div>
 
+              {!gioiHanKhach.conCho && (
+                <p className="text-[11px] text-[#64748b] text-center">
+                  Tối đa {MAX_TONG_KHACH} hành khách mỗi lần đặt.
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => setPassengerDropdownOpen(false)}

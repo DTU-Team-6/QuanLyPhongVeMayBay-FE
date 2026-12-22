@@ -1,4 +1,5 @@
 import { formatTime, formatDuration, formatCurrency } from '../../../utils/formatters';
+import AirlineLogo from '../../../components/common/AirlineLogo';
 
 /**
  * Helper chuyển enum LoaiKhoang từ BE sang nhãn tiếng Việt
@@ -56,17 +57,7 @@ export default function FlightCard({ flight, isSelected, isCheapest, onSelect, o
     >
       {/* ---- Cột trái: hãng + mã chuyến ---- */}
       <div className="flex flex-col items-center gap-1 w-28 shrink-0">
-        {hangHangKhong?.logoUrl ? (
-          <img
-            src={hangHangKhong.logoUrl}
-            alt={hangHangKhong.tenHang || hangHangKhong.maHang}
-            className="h-8 w-auto object-contain"
-          />
-        ) : (
-          <div className="h-8 w-16 bg-[#e2e8f0] rounded flex items-center justify-center text-[11px] text-[#64748b] font-bold">
-            {hangHangKhong?.maHang || '??'}
-          </div>
-        )}
+        <AirlineLogo airline={hangHangKhong} className="h-8 w-20 bg-slate-50 text-slate-600" />
         <span className="text-[11px] text-[#64748b] font-semibold text-center leading-tight">
           {hangHangKhong?.tenHang || hangHangKhong?.maHang}
         </span>

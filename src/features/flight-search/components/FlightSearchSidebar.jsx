@@ -4,6 +4,8 @@ import chevronDownIcon from '../../../assets/chevron-down.svg';
 import chevronUpIcon from '../../../assets/chevron-up.svg';
 import arrowLeftRightIcon from '../../../assets/arrow-left-right.svg';
 import searchIcon from '../../../assets/search.svg';
+import { tinhGioiHanKhach, MAX_TONG_KHACH } from '../../../utils/passengerRules';
+import { getVietnamDate } from '../../../utils/formatters';
 
 /**
  * Danh sách sân bay giống FlightSearchForm
@@ -41,11 +43,17 @@ export default function FlightSearchSidebar({ defaultParams, selectedAirlines, o
   const [ngayDi, setNgayDi] = useState(defaultParams?.ngayDi || '');
   const [ngayVe, setNgayVe] = useState(defaultParams?.ngayVe || '');
   const [loaiVe, setLoaiVe] = useState(defaultParams?.loaiVe || 'oneWay');
+  const [loaiKhoang, setLoaiKhoang] = useState(defaultParams?.loaiKhoang || '');
   const [soNguoiLon, setSoNguoiLon] = useState(Number(defaultParams?.soNguoiLon) || 1);
   const [soTreEm, setSoTreEm] = useState(Number(defaultParams?.soTreEm) || 0);
   const [passengerOpen, setPassengerOpen] = useState(false);
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = getVietnamDate();
+
+  // Số em bé do trang kết quả giữ (sidebar không chỉnh em bé) nhưng vẫn phải
+  // tính vào tổng để không cho chọn quá 9 khách như Backend quy định.
+  const soEmBe = Number(defaultParams?.soEmBe) || 0;
+  const gioiHanKhach = tinhGioiHanKhach({ soNguoiLon, soTreEm, soEmBe });
 
   const swapAirports = () => {
     const tmp = maDi;
@@ -55,7 +63,7 @@ export default function FlightSearchSidebar({ defaultParams, selectedAirlines, o
 
   const handleSearch = (e) => {
     e.preventDefault();
-    onSearch && onSearch({ maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, loaiVe });
+    onSearch && onSearch({ maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, loaiVe, loaiKhoang });
   };
 
   return (
@@ -83,6 +91,16 @@ export default function FlightSearchSidebar({ defaultParams, selectedAirlines, o
               </label>
             ))}
           </div>
+
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-700">
+            Hạng vé
+            <select value={loaiKhoang} onChange={(event) => setLoaiKhoang(event.target.value)}
+              className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs">
+              <option value="">Tất cả hạng vé</option>
+              <option value="PHO_THONG">Phổ thông</option>
+              <option value="THUONG_GIA">Thương gia</option>
+            </select>
+          </label>
 
           {/* Điểm đi → điểm đến */}
           <div className="flex items-center gap-2">
@@ -161,10 +179,10 @@ export default function FlightSearchSidebar({ defaultParams, selectedAirlines, o
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] text-[#334155]">Người lớn</span>
                   <div className="flex items-center gap-3">
-                    <button type="button" disabled={soNguoiLon <= 1} onClick={() => setSoNguoiLon(soNguoiLon - 1)}
+                    <button type="button" disabled={!gioiHanKhach.giamNguoiLon} onClick={() => setSoNguoiLon(soNguoiLon - 1)}
                       className="size-6 rounded border border-[#cbd5e1] text-[#0284c7] font-bold flex items-center justify-center disabled:opacity-30 cursor-pointer">−</button>
                     <span className="text-[12px] font-semibold w-3 text-center">{soNguoiLon}</span>
-                    <button type="button" disabled={soNguoiLon >= 9} onClick={() => setSoNguoiLon(soNguoiLon + 1)}
+                    <button type="button" disabled={!gioiHanKhach.tangNguoiLon} onClick={() => setSoNguoiLon(soNguoiLon + 1)}
                       className="size-6 rounded border border-[#cbd5e1] text-[#0284c7] font-bold flex items-center justify-center disabled:opacity-30 cursor-pointer">+</button>
                   </div>
                 </div>
@@ -175,10 +193,13 @@ export default function FlightSearchSidebar({ defaultParams, selectedAirlines, o
                     <button type="button" disabled={soTreEm <= 0} onClick={() => setSoTreEm(soTreEm - 1)}
                       className="size-6 rounded border border-[#cbd5e1] text-[#0284c7] font-bold flex items-center justify-center disabled:opacity-30 cursor-pointer">−</button>
                     <span className="text-[12px] font-semibold w-3 text-center">{soTreEm}</span>
-                    <button type="button" disabled={soTreEm >= 9} onClick={() => setSoTreEm(soTreEm + 1)}
+                    <button type="button" disabled={!gioiHanKhach.tangTreEm} onClick={() => setSoTreEm(soTreEm + 1)}
                       className="size-6 rounded border border-[#cbd5e1] text-[#0284c7] font-bold flex items-center justify-center disabled:opacity-30 cursor-pointer">+</button>
                   </div>
                 </div>
+                {!gioiHanKhach.conCho && (
+                  <p className="text-[11px] text-[#64748b]">Tối đa {MAX_TONG_KHACH} khách mỗi lần đặt.</p>
+                )}
                 <button type="button" onClick={() => setPassengerOpen(false)}
                   className="text-[11px] text-[#0284c7] font-semibold hover:underline cursor-pointer text-right">Xong</button>
               </div>

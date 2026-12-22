@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react';
 import { formatCurrency } from '../../../utils/formatters';
 
 /**
@@ -14,21 +13,6 @@ export default function PaymentSummaryCard({
   soEmBe = 0,
   tongTien,
 }) {
-  const [secondsLeft, setSecondsLeft] = useState(30 * 60);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const formatCountdown = (sec) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  };
-
   if (!chuyenDi) return null;
 
   const tienTe = chuyenDi?.tienTe || 'VND';
@@ -104,14 +88,6 @@ export default function PaymentSummaryCard({
         Đơn giá: {tongTien != null ? formatCurrency(tongTien, tienTe) : '—'} / khách (em bé miễn phí vé cơ bản).
       </p>
 
-      <div
-        className={`flex items-center gap-2 rounded-[8px] px-3 py-2 text-[12px] font-semibold ${
-          secondsLeft < 300 ? 'bg-red-50 text-red-600' : 'bg-[#fef3c7] text-[#d97706]'
-        }`}
-      >
-        <span>⏱</span>
-        <span>Vé được giữ chỗ trong {formatCountdown(secondsLeft)}</span>
-      </div>
 
       <div className="bg-[#f0f9ff] rounded-[8px] p-3 text-center">
         <p className="text-[11px] text-[#64748b]">Hỗ trợ thông tin hành khách</p>

@@ -1,3 +1,17 @@
+export function getVietnamDate(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(now);
+  return ['year', 'month', 'day'].map(type => parts.find(part => part.type === type).value).join('-');
+}
+
+export function shiftCalendarDate(date, days) {
+  const value = new Date(`${date}T00:00:00Z`);
+  if (!Number.isFinite(value.getTime()) || value.toISOString().slice(0, 10) !== date) return null;
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
 export function getInitials(name, email) {
   if (name && name.trim()) {
     const parts = name.trim().split(/\s+/);

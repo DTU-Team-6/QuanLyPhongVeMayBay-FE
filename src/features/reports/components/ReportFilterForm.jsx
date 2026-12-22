@@ -1,4 +1,4 @@
-import { getPresetDateRange } from '../utils/reportHelpers';
+import { getPresetDateRange, getPreviousPeriod } from '../utils/reportHelpers';
 
 /**
  * Form lọc điều kiện báo cáo theo thiết kế Figma 186:3340
@@ -41,9 +41,6 @@ export default function ReportFilterForm({
         <h2 className="text-[#0f172a] text-[18px] font-semibold">
           Bộ lọc báo cáo
         </h2>
-        <span className="text-[#64748b] text-[12px]">
-          SRS 6.5.4.1 • Chuẩn API /api/v1/reports
-        </span>
       </div>
 
       {/* Hàng 1: 3 bộ chọn loại hiển thị, loại báo cáo và tiêu chí gom nhóm */}
@@ -63,7 +60,8 @@ export default function ReportFilterForm({
             >
               <option value="BOTH">Cả hai (Bảng & Biểu đồ)</option>
               <option value="TABLE">Bảng</option>
-              <option value="CHART">Biểu đồ</option>
+              <option value="LINE">Biểu đồ đường</option>
+              <option value="PIE">Biểu đồ tròn</option>
             </select>
             <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-[#64748b]">
               <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -200,18 +198,18 @@ export default function ReportFilterForm({
           )}
         </div>
 
-        {/* Checkbox So sánh với kỳ trước */}
+        {/* Checkbox So sánh với kỳ đối chiếu */}
         <div className="md:col-span-3 flex items-center h-[40px]">
           <label className="flex items-center gap-2 cursor-pointer select-none">
             <input
               type="checkbox"
               name="comparePrevious"
-              checked={filter.comparePrevious !== false}
+              checked={filter.comparePrevious === true}
               onChange={handleInputChange}
               className="size-4 text-[#0284c7] rounded-sm border-[#cbd5e1] focus:ring-[#0284c7] cursor-pointer"
             />
             <span className="text-[#334155] text-[13px]">
-              So sánh với kỳ trước
+              So sánh với kỳ khác
             </span>
           </label>
         </div>
@@ -239,6 +237,28 @@ export default function ReportFilterForm({
           </button>
         </div>
       </div>
+      {filter.comparePrevious && (
+        <fieldset className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-3 sm:items-end">
+          <legend className="px-1 text-sm font-semibold text-slate-700">Khoảng thời gian đối chiếu</legend>
+          <label className="grid gap-1 text-sm">Từ ngày đối chiếu
+            <input name="comparisonStart" type="date" required value={filter.comparisonStart || ''}
+              onChange={handleInputChange} className="h-10 rounded-lg border border-slate-300 px-3" />
+            {errors.comparisonStart && <span className="text-red-700">{errors.comparisonStart}</span>}
+          </label>
+          <label className="grid gap-1 text-sm">Đến ngày đối chiếu
+            <input name="comparisonEnd" type="date" required value={filter.comparisonEnd || ''}
+              onChange={handleInputChange} className="h-10 rounded-lg border border-slate-300 px-3" />
+            {errors.comparisonEnd && <span className="text-red-700">{errors.comparisonEnd}</span>}
+          </label>
+          <button type="button" className="h-10 rounded-lg border border-slate-300 px-3 text-sm font-semibold"
+            onClick={() => {
+              const period = getPreviousPeriod(filter.startDate, filter.endDate);
+              onChange({ comparisonStart: period.startDate, comparisonEnd: period.endDate });
+            }}>
+            Chọn kỳ liền trước
+          </button>
+        </fieldset>
+      )}
     </form>
   );
 }

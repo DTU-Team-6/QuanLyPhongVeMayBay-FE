@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getVietnamDate, shiftCalendarDate } from '../../../utils/formatters';
 import HeroBanner from '../components/HeroBanner';
 import TopCheapFlights from '../components/TopCheapFlights';
 import ServiceCommitments from '../components/ServiceCommitments';
@@ -27,9 +27,7 @@ export default function HomePage() {
     if (rawTime) {
       ngayDi = rawTime.slice(0, 10);
     } else {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      ngayDi = tomorrow.toISOString().split('T')[0];
+      ngayDi = shiftCalendarDate(getVietnamDate(), 1);
     }
 
     const params = new URLSearchParams({

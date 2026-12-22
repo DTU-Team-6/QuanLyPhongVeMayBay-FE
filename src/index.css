@@ -15,3 +15,23 @@
   height: 40px;
   cursor: pointer;
 }
+
+@media print {
+  body:has(.report-result-dialog[open]) #root {
+    visibility: hidden;
+  }
+  .report-result-dialog[open] {
+    visibility: visible;
+    position: absolute;
+    inset: 0 auto auto 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    box-shadow: none;
+  }
+  .report-result-dialog::backdrop {
+    display: none;
+  }
+}

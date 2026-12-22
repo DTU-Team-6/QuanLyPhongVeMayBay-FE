@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import Loading from '../../../components/common/Loading';
 import FlightSearchSidebar from '../components/FlightSearchSidebar';
@@ -8,7 +8,8 @@ import FlightCard from '../components/FlightCard';
 import SelectedFlightBar from '../components/SelectedFlightBar';
 import FlightDetailModal from '../components/FlightDetailModal';
 import flightSearchService from '../services/flightSearchService';
-import { formatCurrency } from '../../../utils/formatters';
+import { formatCurrency, getVietnamDate, shiftCalendarDate } from '../../../utils/formatters';
+import { isValidRoundTripTime } from '../roundTrip';
 
 /**
  * Trang danh sách chuyến bay – 6.4.6
@@ -25,23 +26,14 @@ export default function FlightSearchPage() {
   const maDi = searchParams.get('maDi') || 'SGN';
   const maDen = searchParams.get('maDen') || 'HAN';
   const loaiVe = searchParams.get('loaiVe') || 'oneWay';
+  const cabinParam = searchParams.get('loaiKhoang');
+  const loaiKhoang = ['PHO_THONG', 'THUONG_GIA'].includes(cabinParam) ? cabinParam : '';
   const soNguoiLon = Number(searchParams.get('soNguoiLon')) || 1;
   const soTreEm = Number(searchParams.get('soTreEm')) || 0;
   const soEmBe = Number(searchParams.get('soEmBe')) || 0;
-  const ngayDiParam = searchParams.get('ngayDi') || new Date().toISOString().split('T')[0];
-  const ngayVeParam = searchParams.get('ngayVe') || '';
-
-  const [ngayDi, setNgayDi] = useState(ngayDiParam);
-  const [ngayVe, setNgayVe] = useState(ngayVeParam);
-
-  // Đồng bộ state khi URL thay đổi từ bên ngoài (Sidebar hoặc HomePage)
-  useEffect(() => {
-    setNgayDi(ngayDiParam);
-  }, [ngayDiParam]);
-
-  useEffect(() => {
-    setNgayVe(ngayVeParam);
-  }, [ngayVeParam]);
+  const today = getVietnamDate();
+  const ngayDi = shiftCalendarDate(searchParams.get('ngayDi'), 0) ?? today;
+  const ngayVe = shiftCalendarDate(searchParams.get('ngayVe'), 0) ?? '';
 
   // ---- Chặng đang chọn cho vé khứ hồi ('di' hoặc 've') ----
   const [currentLeg, setCurrentLeg] = useState('di');
@@ -58,6 +50,9 @@ export default function FlightSearchPage() {
   const [loading, setLoading] = useState(false);
   const [loadingVe, setLoadingVe] = useState(false);
   const [error, setError] = useState(null);
+  const [errorVe, setErrorVe] = useState(null);
+  const outboundRequest = useRef(0);
+  const inboundRequest = useRef(0);
 
   // ---- Giá theo ngày (DateTabBar) ----
   const [minPriceMapDi, setMinPriceMapDi] = useState(null);
@@ -84,6 +79,7 @@ export default function FlightSearchPage() {
 
   // ---- Hàm gọi API tìm chuyến ----
   const fetchChuyenDi = useCallback(async () => {
+    const requestId = ++outboundRequest.current;
     if (!maDi || !maDen || !ngayDi) return;
     setLoading(true);
     setError(null);
@@ -94,19 +90,24 @@ export default function FlightSearchPage() {
         ngayDi,
         soNguoiLon,
         soTreEm,
+        loaiKhoang,
       });
-      setDanhSachDi(Array.isArray(data) ? data : []);
+      if (requestId === outboundRequest.current) setDanhSachDi(Array.isArray(data) ? data : []);
     } catch (err) {
+      if (requestId !== outboundRequest.current) return;
       setError(err);
       setDanhSachDi([]);
     } finally {
-      setLoading(false);
+      if (requestId === outboundRequest.current) setLoading(false);
     }
-  }, [maDi, maDen, ngayDi, soNguoiLon, soTreEm]);
+  }, [maDi, maDen, ngayDi, soNguoiLon, soTreEm, loaiKhoang]);
 
   const fetchChuyenVe = useCallback(async () => {
+    const requestId = ++inboundRequest.current;
+    setErrorVe(null);
     if (loaiVe !== 'roundTrip' || !ngayVe || !maDi || !maDen) {
       setDanhSachVe([]);
+      setLoadingVe(false);
       return;
     }
     setLoadingVe(true);
@@ -117,68 +118,49 @@ export default function FlightSearchPage() {
         ngayDi: ngayVe,
         soNguoiLon,
         soTreEm,
+        loaiKhoang,
       });
-      setDanhSachVe(Array.isArray(data) ? data : []);
-    } catch {
+      if (requestId === inboundRequest.current) setDanhSachVe(Array.isArray(data) ? data : []);
+    } catch (err) {
+      if (requestId !== inboundRequest.current) return;
+      setErrorVe(err);
       setDanhSachVe([]);
     } finally {
-      setLoadingVe(false);
+      if (requestId === inboundRequest.current) setLoadingVe(false);
     }
-  }, [loaiVe, maDi, maDen, ngayVe, soNguoiLon, soTreEm]);
+  }, [loaiVe, maDi, maDen, ngayVe, soNguoiLon, soTreEm, loaiKhoang]);
 
-  const fetchMinPriceDi = useCallback(async () => {
-    if (!maDi || !maDen || !ngayDi) return;
-    const base = new Date(ngayDi + 'T00:00:00');
-    const start = new Date(base);
-    start.setDate(base.getDate() - 2);
-    const end = new Date(base);
-    end.setDate(base.getDate() + 2);
-    const fmt = (d) => d.toISOString().split('T')[0];
-    const map = await flightSearchService.getMinPriceByDateRange({
-      maDi,
-      maDen,
-      ngayBatDau: fmt(start),
-      ngayKetThuc: fmt(end),
-      soNguoiLon,
-      soTreEm,
-    });
-    setMinPriceMapDi(map);
-  }, [maDi, maDen, ngayDi, soNguoiLon, soTreEm]);
-
-  const fetchMinPriceVe = useCallback(async () => {
-    if (loaiVe !== 'roundTrip' || !maDi || !maDen || !ngayVe) return;
-    const base = new Date(ngayVe + 'T00:00:00');
-    const start = new Date(base);
-    start.setDate(base.getDate() - 2);
-    const end = new Date(base);
-    end.setDate(base.getDate() + 2);
-    const fmt = (d) => d.toISOString().split('T')[0];
-    const map = await flightSearchService.getMinPriceByDateRange({
-      maDi: maDen,
-      maDen: maDi,
-      ngayBatDau: fmt(start),
-      ngayKetThuc: fmt(end),
-      soNguoiLon,
-      soTreEm,
-    });
-    setMinPriceMapVe(map);
-  }, [loaiVe, maDi, maDen, ngayVe, soNguoiLon, soTreEm]);
+  const loadCalendarPrices = useCallback((from, to, flightDate, setPrices) => {
+    let active = true;
+    setPrices(null);
+    if (from && to && flightDate) {
+      flightSearchService.getMinPriceByDateRange({
+        maDi: from, maDen: to,
+        ngayBatDau: shiftCalendarDate(flightDate, -2),
+        ngayKetThuc: shiftCalendarDate(flightDate, 2),
+        soNguoiLon, soTreEm, loaiKhoang,
+      }).then((map) => { if (active) setPrices(map); });
+    }
+    return () => { active = false; };
+  }, [soNguoiLon, soTreEm, loaiKhoang]);
 
   useEffect(() => {
     fetchChuyenDi();
-    fetchMinPriceDi();
-  }, [fetchChuyenDi, fetchMinPriceDi]);
+    setChuyenDaChon((prev) => ({ ...prev, di: null }));
+    setModalFlight(null);
+    return () => { outboundRequest.current += 1; };
+  }, [fetchChuyenDi]);
 
   useEffect(() => {
-    if (loaiVe === 'roundTrip') {
-      fetchChuyenVe();
-      fetchMinPriceVe();
-    } else {
-      setDanhSachVe([]);
-      setMinPriceMapVe(null);
-      setChuyenDaChon((prev) => ({ ...prev, ve: null }));
-    }
-  }, [fetchChuyenVe, fetchMinPriceVe, loaiVe]);
+    fetchChuyenVe();
+    setChuyenDaChon((prev) => ({ ...prev, ve: null }));
+    setModalFlight(null);
+    return () => { inboundRequest.current += 1; };
+  }, [fetchChuyenVe]);
+
+  useEffect(() => loadCalendarPrices(maDi, maDen, ngayDi, setMinPriceMapDi), [loadCalendarPrices, maDi, maDen, ngayDi]);
+  useEffect(() => loadCalendarPrices(maDen, maDi, loaiVe === 'roundTrip' ? ngayVe : '', setMinPriceMapVe),
+    [loadCalendarPrices, loaiVe, maDi, maDen, ngayVe]);
 
   // ---- Lọc + sắp xếp danh sách ----
   const sortFlights = useCallback(
@@ -222,8 +204,10 @@ export default function FlightSearchPage() {
   );
 
   const danhSachVeFiltered = useMemo(
-    () => sortFlights(filterByAirline(danhSachVe)),
-    [danhSachVe, sortFlights, filterByAirline]
+    () => sortFlights(filterByAirline(chuyenDaChon.di
+      ? danhSachVe.filter((flight) => isValidRoundTripTime(chuyenDaChon.di, flight))
+      : danhSachVe)),
+    [chuyenDaChon.di, danhSachVe, sortFlights, filterByAirline]
   );
 
   const giaThapNhatDi = useMemo(
@@ -244,12 +228,10 @@ export default function FlightSearchPage() {
 
   // ---- Xử lý thay đổi ngày (DateTabBar) ----
   const handleDateDiChange = (dateStr) => {
-    setNgayDi(dateStr);
     setChuyenDaChon((prev) => ({ ...prev, di: null }));
     const next = new URLSearchParams(searchParams);
     next.set('ngayDi', dateStr);
     if (loaiVe === 'roundTrip' && ngayVe && dateStr > ngayVe) {
-      setNgayVe(dateStr);
       setChuyenDaChon({ di: null, ve: null });
       next.set('ngayVe', dateStr);
     }
@@ -257,7 +239,6 @@ export default function FlightSearchPage() {
   };
 
   const handleDateVeChange = (dateStr) => {
-    setNgayVe(dateStr);
     setChuyenDaChon((prev) => ({ ...prev, ve: null }));
     const next = new URLSearchParams(searchParams);
     next.set('ngayVe', dateStr);
@@ -287,34 +268,23 @@ export default function FlightSearchPage() {
     if (params.loaiVe === 'roundTrip' && params.ngayVe) {
       next.set('ngayVe', params.ngayVe);
     }
+    if (params.loaiKhoang) next.set('loaiKhoang', params.loaiKhoang);
     navigate(`/chuyen-bay?${next.toString()}`);
   };
 
-  // ---- Xử lý chọn chuyến (so sánh theo hangVeId) ----
-  const handleSelectFlight = (flight, context) => {
-    setChuyenDaChon((prev) => {
-      const currentId = prev[context]?.hangVeId ?? prev[context]?.chuyenBayId;
-      const nextId = flight.hangVeId ?? flight.chuyenBayId;
-      const isUnselecting = currentId === nextId;
-      const nextSelection = {
-        ...prev,
-        [context]: isUnselecting ? null : flight,
-      };
+  const handleSelectFlight = (flight, context, toggle = true) => {
+    const current = chuyenDaChon[context];
+    const isUnselecting = toggle && (current?.hangVeId ?? current?.chuyenBayId) === (flight.hangVeId ?? flight.chuyenBayId);
+    const next = { ...chuyenDaChon, [context]: isUnselecting ? null : flight };
 
-      if (!isUnselecting && loaiVe === 'roundTrip') {
-        if (context === 'di') {
-          // Khách chọn vé 1 xong -> Tự động chuyển sang ngày khách đã chọn để chọn vé 2
-          setCurrentLeg('ve');
-          window.scrollTo({ top: 120, behavior: 'smooth' });
-        } else if (context === 've' && !prev.di) {
-          // Nếu khách chưa chọn vé 1 mà chọn vé 2 trước -> chuyển về vé 1
-          setCurrentLeg('di');
-          window.scrollTo({ top: 120, behavior: 'smooth' });
-        }
-      }
-
-      return nextSelection;
-    });
+    if (loaiVe === 'roundTrip' && next.di && next.ve && !isValidRoundTripTime(next.di, next.ve)) {
+      next.ve = null;
+    }
+    setChuyenDaChon(next);
+    if (!isUnselecting && loaiVe === 'roundTrip' && (context === 'di' || !next.di)) {
+      setCurrentLeg(context === 'di' ? 've' : 'di');
+      window.scrollTo({ top: 120, behavior: 'smooth' });
+    }
   };
 
   // ---- Xử lý modal ----
@@ -324,19 +294,7 @@ export default function FlightSearchPage() {
   };
 
   const handleModalConfirm = (flight) => {
-    setChuyenDaChon((prev) => {
-      const nextSelection = { ...prev, [modalContext]: flight };
-      if (loaiVe === 'roundTrip') {
-        if (modalContext === 'di') {
-          setCurrentLeg('ve');
-          window.scrollTo({ top: 120, behavior: 'smooth' });
-        } else if (modalContext === 've' && !prev.di) {
-          setCurrentLeg('di');
-          window.scrollTo({ top: 120, behavior: 'smooth' });
-        }
-      }
-      return nextSelection;
-    });
+    handleSelectFlight(flight, modalContext, false);
     setModalFlight(null);
   };
 
@@ -366,7 +324,8 @@ export default function FlightSearchPage() {
       <div className="max-w-6xl mx-auto px-4 pt-6 flex gap-6">
         <div className="w-[260px] shrink-0 hidden lg:block">
           <FlightSearchSidebar
-            defaultParams={{ maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, loaiVe }}
+            key={JSON.stringify([maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, loaiVe, loaiKhoang])}
+            defaultParams={{ maDi, maDen, ngayDi, ngayVe, soNguoiLon, soTreEm, soEmBe, loaiVe, loaiKhoang }}
             selectedAirlines={selectedAirlines}
             onAirlineChange={handleAirlineChange}
             onSearch={handleSidebarSearch}
@@ -496,10 +455,7 @@ export default function FlightSearchPage() {
 
               <DateTabBar
                 selectedDate={ngayDi}
-                minDate={(() => {
-                  const d = new Date();
-                  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                })()}
+                minDate={today}
                 onDateChange={handleDateDiChange}
                 minPriceMap={minPriceMapDi}
               />
@@ -607,6 +563,11 @@ export default function FlightSearchPage() {
 
               {loadingVe ? (
                 <Loading message="Đang tìm chuyến về..." />
+              ) : errorVe ? (
+                <div role="alert" className="rounded-[10px] border border-red-200 bg-red-50 p-6 text-center text-red-700">
+                  <p>Không thể tải danh sách chuyến về. {errorVe.message}</p>
+                  <button type="button" onClick={fetchChuyenVe} className="mt-2 font-semibold underline">Thử lại</button>
+                </div>
               ) : danhSachVeFiltered.length === 0 ? (
                 <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-8 text-center">
                   <p className="text-[14px] font-semibold text-[#334155]">
@@ -655,6 +616,7 @@ export default function FlightSearchPage() {
       {modalFlight && (
         <FlightDetailModal
           flight={modalFlight}
+          loaiKhoang={loaiKhoang}
           flightVe={modalContext === 've' ? null : chuyenDaChon.ve}
           modalContext={modalContext}
           loaiVe={loaiVe}

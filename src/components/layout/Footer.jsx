@@ -60,6 +60,9 @@ export default function Footer() {
             <Link to="/chuyen-bay-cua-toi" className="text-[#cbd5e1] hover:text-white text-[13px] leading-[1.5] transition-colors">
               Xem chuyến bay của tôi
             </Link>
+            <Link to="/diem-den" className="text-[#cbd5e1] hover:text-white text-[13px] leading-[1.5] transition-colors">
+              Khám phá điểm đến
+            </Link>
             <Link
               to="/dieu-khoan"
               className="text-[#cbd5e1] hover:text-white text-[13px] leading-[1.5] transition-colors"

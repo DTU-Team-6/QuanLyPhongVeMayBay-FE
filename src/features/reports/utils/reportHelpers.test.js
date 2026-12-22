@@ -6,7 +6,6 @@ import {
   getPreviousPeriod,
   validateReportFilter,
   calculateGrowth,
-  buildReportCSV,
 } from './reportHelpers.js';
 
 test('formatDateToISO formats date object to yyyy-MM-dd correctly', () => {
@@ -81,32 +80,16 @@ test('calculateGrowth calculates percentage and differences accurately', () => {
   assert.equal(decrease.isPositive, false);
 });
 
-test('buildReportCSV generates UTF-8 BOM CSV text with headers and rows', () => {
-  const report = {
-    startDate: '2026-10-26',
-    endDate: '2026-11-01',
-    reportType: 'THEO_NHAN_VIEN',
-    summary: {
-      tongSoDonDatCho: 10,
-      tongSoVe: 20,
-      tongDoanhThu: 50000000,
-      tongLoiNhuan: 5000000,
-    },
-    items: [
-      {
-        key: 'NV001',
-        label: 'Lê Thu Hà',
-        soDonDatCho: 6,
-        soVeBanRa: 12,
-        doanhThu: 30000000,
-        loiNhuan: 3000000,
-      },
-    ],
-  };
+test('kỳ đối chiếu là tùy chọn và có thể khác độ dài với kỳ báo cáo', () => {
+  const filter = { startDate: '2026-12-01', endDate: '2026-12-07', reportType: 'THEO_HANG' };
+  assert.equal(validateReportFilter(filter).isValid, true);
+  assert.ok(validateReportFilter({ ...filter, comparePrevious: true }).errors.comparisonStart);
+  const comparison = { comparePrevious: true, comparisonStart: '2026-11-12', comparisonEnd: '2026-11-15' };
+  assert.equal(validateReportFilter({ ...filter, ...comparison }).isValid, true);
+  assert.ok(validateReportFilter({ ...filter, ...comparison, comparisonEnd: '2026-11-11' }).errors.comparisonEnd);
+});
 
-  const csv = buildReportCSV(report);
-  assert.ok(csv.startsWith('\uFEFF'));
-  assert.ok(csv.includes('Lê Thu Hà'));
-  assert.ok(csv.includes('30000000'));
-  assert.ok(csv.includes('TỔNG CỘNG'));
+test('không hiển thị phần trăm tăng trưởng khi kỳ trước bằng 0', () => {
+  assert.deepEqual(calculateGrowth(150000, 0), { diff: 150000, percent: null, isPositive: true });
+  assert.equal(calculateGrowth(0, 0).percent, 0);
 });

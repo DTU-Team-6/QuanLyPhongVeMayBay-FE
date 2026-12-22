@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import PassengerForm from '../components/PassengerForm';
 import TripSummaryCard from '../components/TripSummaryCard';
 import PaymentSummaryCard from '../components/PaymentSummaryCard';
-import bookingService from '../services/bookingService';
-import paymentService from '../../payment/services/paymentService';
+import bookingService, { newBookingRequestId } from '../services/bookingService';
+import { bookingLoginPath, clearBookingAfterLogin, PASSENGER_PAGE, readBookingAfterLogin } from '../bookingResume';
 import { ApiError } from '../../../services/apiClient';
+import { getVietnamDate } from '../../../utils/formatters';
 
 /**
  * Stepper hiển thị bước đặt vé
@@ -60,8 +61,12 @@ function BookingStepper({ currentStep }) {
  * Nhận state từ location.state: { chuyenDi, chuyenVe, soNguoiLon, soTreEm, soEmBe, loaiVe, tongTien }
  */
 export default function PassengerInfoPage() {
-  const { state } = useLocation();
+  const { state: locationState, search, key: locationKey } = useLocation();
   const navigate = useNavigate();
+  const bookingRequest = useRef(null);
+  const resumeLogin = new URLSearchParams(search).get('tiep-tuc') === '1';
+  const state = useMemo(() => locationState?.chuyenDi ? locationState : resumeLogin ? readBookingAfterLogin() : null,
+    [locationState, resumeLogin]);
 
   const chuyenDi = state?.chuyenDi || null;
   const chuyenVe = state?.chuyenVe || null;
@@ -81,8 +86,12 @@ export default function PassengerInfoPage() {
   useEffect(() => {
     if (!chuyenDi) {
       navigate('/chuyen-bay', { replace: true });
+    } else if (resumeLogin) {
+      navigate(PASSENGER_PAGE, { replace: true, state });
+    } else {
+      clearBookingAfterLogin();
     }
-  }, [chuyenDi, navigate]);
+  }, [chuyenDi, navigate, resumeLogin, state]);
 
   useEffect(() => {
     bookingService.getBaggageOptions().then((opts) => {
@@ -96,8 +105,7 @@ export default function PassengerInfoPage() {
   const validate = (danhSach) => {
     const newErrors = {};
     let isValid = true;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = new Date(`${getVietnamDate()}T00:00:00`);
     const resolveFlightDate = (raw) => {
       if (!raw) return today;
       if (typeof raw === 'string') {
@@ -108,7 +116,7 @@ export default function PassengerInfoPage() {
         return new Date(raw[0], raw[1] - 1, raw[2]);
       }
       if (typeof raw === 'object') {
-        const iso = raw.thoiGianDiaPhuong || raw.gioDiaPhuong || raw.iso || raw.value;
+        const iso = raw.dateTime || raw.thoiGianDiaPhuong || raw.gioDiaPhuong || raw.iso || raw.value;
         if (typeof iso === 'string') {
           const parsed = new Date(`${iso.slice(0, 10)}T00:00:00`);
           return Number.isNaN(parsed.getTime()) ? today : parsed;
@@ -117,6 +125,7 @@ export default function PassengerInfoPage() {
       return today;
     };
     const flightDate = resolveFlightDate(chuyenDi?.thoiGianKhoiHanh);
+    const returnDate = chuyenVe && loaiVe === 'roundTrip' ? resolveFlightDate(chuyenVe.thoiGianKhoiHanh) : flightDate;
 
     const calcAge = (birthStr, refDate) => {
       const b = new Date(`${birthStr}T00:00:00`);
@@ -147,6 +156,7 @@ export default function PassengerInfoPage() {
           isValid = false;
         } else {
           const age = calcAge(hk.ngaySinh, flightDate);
+          const returnAge = calcAge(hk.ngaySinh, returnDate);
           if (hk.loaiHanhKhach === 'NGUOI_LON' && age < 12) {
             errs.ngaySinh = `Người lớn phải từ 12 tuổi trở lên tính đến ngày bay (hiện ${age} tuổi)`;
             isValid = false;
@@ -155,6 +165,10 @@ export default function PassengerInfoPage() {
             isValid = false;
           } else if (hk.loaiHanhKhach === 'EM_BE' && (age < 0 || age >= 2)) {
             errs.ngaySinh = `Em bé phải dưới 2 tuổi tính đến ngày bay (hiện ${age} tuổi)`;
+            isValid = false;
+          } else if ((hk.loaiHanhKhach === 'TRE_EM' && returnAge >= 12)
+            || (hk.loaiHanhKhach === 'EM_BE' && returnAge >= 2)) {
+            errs.ngaySinh = 'Hành khách đổi nhóm tuổi trước chuyến về. Vui lòng đặt riêng từng chiều.';
             isValid = false;
           }
         }
@@ -217,36 +231,29 @@ export default function PassengerInfoPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (!validate(danhSachHanhKhach)) return;
+    if (loaiVe === 'roundTrip' && !chuyenVe?.hangVeId) {
+      setSubmitError({ type: 'gheChiem', message: 'Vui lòng chọn chuyến bay chiều về.' });
+      return;
+    }
 
     setSubmitting(true);
     setSubmitError(null);
 
-    let bookingDi = null;
     try {
-      bookingDi = await bookingService.createBooking(
-        buildBookingRequest(chuyenDi.hangVeId)
-      );
-
-      let bookingVe = null;
-      if (loaiVe === 'roundTrip' && chuyenVe?.hangVeId) {
-        try {
-          bookingVe = await bookingService.createBooking(
-            buildBookingRequest(chuyenVe.hangVeId)
-          );
-        } catch (veErr) {
-          // Rollback đơn chiều đi nếu chiều về thất bại để tránh giữ chỗ/trùng đơn
-          if (bookingDi?.id) {
-            await paymentService.cancelBooking(bookingDi.id).catch(() => {});
-          }
-          throw veErr;
-        }
+      const request = buildBookingRequest(chuyenDi.hangVeId);
+      if (bookingRequest.current?.locationKey !== locationKey) {
+        bookingRequest.current = { locationKey, id: state?.maYeuCau ?? newBookingRequestId() };
       }
+      const requestId = bookingRequest.current.id;
+      const booking = loaiVe === 'roundTrip'
+        ? await bookingService.createRoundTrip(request, chuyenVe.hangVeId, requestId)
+        : await bookingService.createBooking(request, requestId);
 
       navigate('/dat-ve/thanh-toan', {
         state: {
-          bookingDi,
-          bookingVe,
+          preselectDatChoId: booking.id,
           chuyenDi,
           chuyenVe,
           soNguoiLon,
@@ -262,7 +269,7 @@ export default function PassengerInfoPage() {
         if (Array.isArray(err.details) && err.details.length > 0) {
           const mappedErrors = {};
           err.details.forEach((d) => {
-            const match = /^hanhKhach\[(\d+)\]\.(.+)$/.exec(d.field || '');
+            const match = /^(?:chieuDi\.)?hanhKhach\[(\d+)\]\.(.+)$/.exec(d.field || '');
             if (match) {
               const idx = Number(match[1]);
               const fieldName = match[2];
@@ -284,6 +291,8 @@ export default function PassengerInfoPage() {
             type: 'gheChiem',
             message: err.message || 'Chuyến bay không còn khả dụng. Vui lòng chọn chuyến bay khác.',
           });
+        } else if (err.code === 'BOOKING_REQUEST_CONFLICT') {
+          setSubmitError({ type: 'khac', message: err.message });
         } else if (err.code === 'GHE_DA_BI_CHIEM' || err.code === 'HET_CHO' || err.status === 409) {
           setSubmitError({
             type: 'gheChiem',
@@ -333,7 +342,7 @@ export default function PassengerInfoPage() {
             <p className="font-semibold text-amber-800 text-[13px]">⚠️ {submitError.message}</p>
             <button
               type="button"
-              onClick={() => navigate('/dang-nhap')}
+              onClick={() => navigate(bookingLoginPath({ ...state, maYeuCau: bookingRequest.current?.id ?? state?.maYeuCau }))}
               className="px-4 py-1.5 bg-[#0284c7] text-white text-[12px] font-semibold rounded-[6px] hover:bg-[#0369a1] transition cursor-pointer"
             >
               Đăng nhập ngay →

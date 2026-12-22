@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import AirlineLogo from '../../../components/common/AirlineLogo';
 import { formatTime, formatDuration, formatCurrency, formatFullDate } from '../../../utils/formatters';
 import { formatLoaiKhoang } from './FlightCard';
 import flightService from '../../../services/flightService';
@@ -14,6 +15,7 @@ export default function FlightDetailModal({
   flightVe,
   modalContext = 'di',
   loaiVe,
+  loaiKhoang,
   soNguoiLon = 1,
   soTreEm = 0,
   onClose,
@@ -23,35 +25,39 @@ export default function FlightDetailModal({
   const [selectedFare, setSelectedFare] = useState(flight);
   const [fareOptions, setFareOptions] = useState([]);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const requiredSeats = soNguoiLon + soTreEm;
 
   // Cập nhật khi flight prop thay đổi và gọi API chi tiết chuyến bay từ BE
   useEffect(() => {
     if (!flight) return;
+    let active = true;
     setSelectedFare(flight);
+    setFareOptions([flight]);
 
     if (flight.chuyenBayId) {
       setLoadingDetail(true);
       flightService
         .getFlightDetail(flight.chuyenBayId)
         .then((detail) => {
-          if (detail?.hangVe && Array.isArray(detail.hangVe) && detail.hangVe.length > 0) {
-            setFareOptions(detail.hangVe);
-            const matched = detail.hangVe.find((h) => h.hangVeId === flight.hangVeId);
-            if (matched) setSelectedFare(matched);
-          } else {
-            setFareOptions([flight]);
-          }
+          if (!active || !Array.isArray(detail?.hangVe)) return;
+          const options = loaiKhoang ? detail.hangVe.filter(fare => fare.loaiKhoang === loaiKhoang) : detail.hangVe;
+          setFareOptions(options);
+          const selected = options.find(fare => fare.hangVeId === flight.hangVeId && fare.soGheTrong >= requiredSeats)
+            ?? options.find(fare => fare.soGheTrong >= requiredSeats)
+            ?? options.find(fare => fare.hangVeId === flight.hangVeId);
+          setSelectedFare(selected ?? { ...flight, soGheTrong: 0 });
         })
         .catch(() => {
-          setFareOptions([flight]);
+          // Giữ hạng vé từ kết quả tìm kiếm khi không tải được chi tiết.
         })
         .finally(() => {
-          setLoadingDetail(false);
+          if (active) setLoadingDetail(false);
         });
     } else {
-      setFareOptions([flight]);
+      setLoadingDetail(false);
     }
-  }, [flight]);
+    return () => { active = false; };
+  }, [flight, loaiKhoang, requiredSeats]);
 
   // Đóng modal khi nhấn Escape
   useEffect(() => {
@@ -67,6 +73,7 @@ export default function FlightDetailModal({
   };
 
   if (!flight || !selectedFare) return null;
+  const canConfirm = !loadingDetail && selectedFare.soGheTrong >= requiredSeats;
 
   const renderFlightBlock = (f, label) => {
     if (!f) return null;
@@ -95,17 +102,7 @@ export default function FlightDetailModal({
 
         {/* Logo + hãng + mã chuyến */}
         <div className="flex items-center gap-3 mb-4">
-          {f.hangHangKhong?.logoUrl ? (
-            <img
-              src={f.hangHangKhong.logoUrl}
-              alt={f.hangHangKhong.tenHang}
-              className="h-8 w-auto object-contain"
-            />
-          ) : (
-            <div className="h-8 w-14 bg-[#e2e8f0] rounded flex items-center justify-center text-[11px] font-bold text-[#64748b]">
-              {f.hangHangKhong?.maHang || '??'}
-            </div>
-          )}
+          <AirlineLogo airline={f.hangHangKhong} className="h-8 w-20 bg-slate-50 text-slate-600" />
           <div>
             <p className="text-[13px] font-semibold text-[#334155]">
               {f.hangHangKhong?.tenHang || f.hangHangKhong?.maHang} · {f.maChuyenBay}
@@ -190,8 +187,7 @@ export default function FlightDetailModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {fareOptions.map((opt) => {
                   const active = opt.hangVeId === selectedFare.hangVeId;
-                  const requiredSeats = (soNguoiLon || 1) + (soTreEm || 0);
-                  const notEnoughSeats = opt.soGheTrong != null && opt.soGheTrong < requiredSeats;
+                  const notEnoughSeats = !(opt.soGheTrong >= requiredSeats);
                   return (
                     <button
                       key={opt.hangVeId}
@@ -276,6 +272,7 @@ export default function FlightDetailModal({
 
         {/* ---- Footer: nút hành động ---- */}
         <div className="border-t border-[#e2e8f0] px-5 py-4 flex items-center justify-end gap-3">
+          {!loadingDetail && !canConfirm && <p role="status" className="mr-auto text-xs text-red-700">Hạng vé không còn đủ chỗ.</p>}
           <button
             type="button"
             onClick={onClose}
@@ -286,8 +283,9 @@ export default function FlightDetailModal({
 
           <button
             type="button"
+            disabled={!canConfirm}
             onClick={() => onConfirm && onConfirm(selectedFare)}
-            className="px-6 py-2 bg-[#0284c7] hover:bg-[#0369a1] text-white text-[13px] font-semibold rounded-[8px] transition cursor-pointer"
+            className="px-6 py-2 bg-[#0284c7] hover:bg-[#0369a1] text-white text-[13px] font-semibold rounded-[8px] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             → Tiếp tục / Chọn
           </button>

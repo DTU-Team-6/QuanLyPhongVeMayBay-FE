@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AccountSidebar from '../../account/components/AccountSidebar';
 import Loading from '../../../components/common/Loading';
@@ -48,8 +48,10 @@ export default function TransactionHistoryPage() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const latestRequest = useRef(0);
 
   const fetchHistory = useCallback(async () => {
+    const requestId = ++latestRequest.current;
     setLoading(true);
     setError(null);
     try {
@@ -60,16 +62,23 @@ export default function TransactionHistoryPage() {
         page,
         size: PAGE_SIZE,
       });
-      setPageData(data);
+      if (requestId !== latestRequest.current) return;
+      const lastPage = Math.max(0, data.totalPages - 1);
+      if (page > lastPage) {
+        setPage(lastPage);
+      } else {
+        setPageData(data);
+      }
     } catch (err) {
-      setError(err);
+      if (requestId === latestRequest.current) setError(err);
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
   }, [appliedFilters, page]);
 
   useEffect(() => {
     fetchHistory();
+    return () => { latestRequest.current += 1; };
   }, [fetchHistory]);
 
   const [filterError, setFilterError] = useState(null);
@@ -98,8 +107,8 @@ export default function TransactionHistoryPage() {
   const startRecord = totalElements === 0 ? 0 : page * PAGE_SIZE + 1;
   const endRecord = Math.min((page + 1) * PAGE_SIZE, totalElements);
 
-  // Danh sách số trang hiển thị
-  const pageNumbers = Array.from({ length: Math.max(totalPages, 1) }, (_, idx) => idx);
+  const firstPageShown = Math.max(0, Math.min(page - 2, totalPages - 5));
+  const pageNumbers = Array.from({ length: Math.min(totalPages, 5) }, (_, idx) => firstPageShown + idx);
 
   return (
     <div className="w-full bg-[#f8fafc] min-h-[calc(100vh-72px)] py-6 px-4 lg:px-8">
@@ -136,10 +145,11 @@ export default function TransactionHistoryPage() {
               className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end mb-5"
             >
               <div className="sm:col-span-3">
-                <label className="block text-[12px] font-semibold text-[#334155] mb-1.5">
+                <label htmlFor="history-from" className="block text-[12px] font-semibold text-[#334155] mb-1.5">
                   Từ ngày
                 </label>
                 <input
+                  id="history-from"
                   type="date"
                   value={tuNgay}
                   onChange={(e) => setTuNgay(e.target.value)}
@@ -148,10 +158,11 @@ export default function TransactionHistoryPage() {
               </div>
 
               <div className="sm:col-span-4">
-                <label className="block text-[12px] font-semibold text-[#334155] mb-1.5">
+                <label htmlFor="history-to" className="block text-[12px] font-semibold text-[#334155] mb-1.5">
                   Đến ngày
                 </label>
                 <input
+                  id="history-to"
                   type="date"
                   value={denNgay}
                   min={tuNgay || undefined}
@@ -161,10 +172,11 @@ export default function TransactionHistoryPage() {
               </div>
 
               <div className="sm:col-span-3">
-                <label className="block text-[12px] font-semibold text-[#334155] mb-1.5">
+                <label htmlFor="history-status" className="block text-[12px] font-semibold text-[#334155] mb-1.5">
                   Trạng thái
                 </label>
                 <select
+                  id="history-status"
                   value={trangThai}
                   onChange={(e) => setTrangThai(e.target.value)}
                   className="w-full h-10 px-3 bg-white border border-[#cbd5e1] rounded-[8px] text-[13px] text-[#0f172a] focus:outline-none focus:border-[#0284c7] cursor-pointer"
@@ -330,6 +342,7 @@ export default function TransactionHistoryPage() {
                     <button
                       key={pNum}
                       type="button"
+                      aria-current={pNum === page ? 'page' : undefined}
                       onClick={() => setPage(pNum)}
                       className={`size-8 rounded-[6px] text-[12px] font-semibold border transition cursor-pointer ${
                         pNum === page

@@ -21,11 +21,15 @@ export default function CustomerChatWidget() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState('');
   const serial = useRef(0);
+  const foreground = useRef(false);
+  const session = useRef(0);
   const isCustomer = user?.vaiTro === 'KHACH_HANG';
+  const customerId = isCustomer ? user.id : null;
 
   const load = useCallback(async (requestedPage = 0, quiet = false) => {
-    if (!isCustomer) return;
+    if (!customerId || (quiet && foreground.current)) return;
     const current = ++serial.current;
+    foreground.current = !quiet;
     if (requestedPage > 0) setLoadingOlder(true);
     else if (!quiet) setLoading(true);
     if (!quiet) setError('');
@@ -38,19 +42,33 @@ export default function CustomerChatWidget() {
     } catch (requestError) {
       if (current === serial.current) setError(requestError.message || 'Không tải được hội thoại.');
     } finally {
-      if (current === serial.current) { setLoading(false); setLoadingOlder(false); }
+      if (current === serial.current) {
+        foreground.current = false;
+        setLoading(false);
+        setLoadingOlder(false);
+      }
     }
-  }, [isCustomer]);
+  }, [customerId]);
 
   useEffect(() => {
-    if (view !== 'open' || !isCustomer) return;
+    if (view !== 'open' || !customerId) return;
+    setMessages([]);
+    setPage(0);
+    setHasOlder(false);
     load(0);
     const timer = window.setInterval(() => load(0, true), 10000);
-    return () => { window.clearInterval(timer); serial.current += 1; };
-  }, [view, isCustomer, load]);
+    return () => {
+      window.clearInterval(timer);
+      foreground.current = false;
+      serial.current += 1;
+      session.current += 1;
+    };
+  }, [view, customerId, load]);
 
   async function send(content) {
+    const currentSession = session.current;
     const saved = await chatService.sendCustomer(content);
+    if (currentSession !== session.current) return;
     if (saved?.id) setMessages(previous => mergeMessages(previous, [saved]));
     await load(0, true);
   }
