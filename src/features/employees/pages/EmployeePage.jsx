@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import AdminShell from '../../../components/layout/AdminShell';
 import employeeService from '../employeeService';
@@ -37,29 +37,44 @@ export default function EmployeePage() {
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [notice, setNotice] = useState('');
+  const isAdmin = !authLoading && user?.vaiTro === 'ADMIN';
+  const sessionUserId = useRef(null);
+  const currentFilter = useRef(filter);
+  const listRequest = useRef(0);
+  const loadRef = useRef(null);
+  sessionUserId.current = isAdmin ? user.id : null;
+  currentFilter.current = filter;
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async ({ background = false } = {}) => {
+    const requestId = ++listRequest.current;
+    const requestUserId = sessionUserId.current;
+    if (!background) setLoading(true);
     setError(null);
     try {
       const result = await employeeService.list(filter);
-      setData(result);
+      if (requestId === listRequest.current && requestUserId === sessionUserId.current) setData(result);
     } catch (requestError) {
-      setData(null);
-      setError(requestError);
+      if (requestId === listRequest.current && requestUserId === sessionUserId.current) {
+        if (!background) setData(null);
+        setError(requestError);
+      }
     } finally {
-      setLoading(false);
+      if (requestId === listRequest.current && requestUserId === sessionUserId.current) setLoading(false);
     }
   }, [filter]);
+  loadRef.current = load;
 
   useEffect(() => {
-    if (!authLoading && user?.vaiTro === 'ADMIN') load();
-  }, [authLoading, user?.vaiTro, load]);
+    if (isAdmin) load();
+    return () => { listRequest.current += 1; };
+  }, [isAdmin, user?.id, load]);
 
-  const isAdmin = !authLoading && user?.vaiTro === 'ADMIN';
+  useEffect(() => {
+    setDeleteTarget(null);
+  }, [isAdmin, user?.id]);
 
-  const employees = data?.nhanVien || [];
-  const total = data?.tongSo || 0;
+  const employees = isAdmin ? data?.nhanVien || [] : [];
+  const total = isAdmin ? data?.tongSo || 0 : 0;
   const start = total ? filter.trang * PAGE_SIZE + 1 : 0;
   const end = Math.min((filter.trang + 1) * PAGE_SIZE, total);
   const backendPending = error?.status === 404 || error?.status === 405;
@@ -96,10 +111,36 @@ export default function EmployeePage() {
   }
 
   async function deleteEmployee(employee) {
-    await employeeService.remove(employee.id);
+    if (!isAdmin) throw new Error('Cần đăng nhập Admin để khóa tài khoản nhân viên.');
+    if (employee.id === user?.id) throw new Error('Không thể tự khóa tài khoản của mình.');
+    const requestUserId = sessionUserId.current;
+    let alreadyInactive = false;
+    try {
+      await employeeService.remove(employee.id);
+    } catch (requestError) {
+      if (requestError.status !== 409 || requestError.code !== 'EMPLOYEE_ALREADY_INACTIVE') throw requestError;
+      alreadyInactive = true;
+    }
+    if (requestUserId !== sessionUserId.current) return;
+    setData((current) => {
+      if (!current?.nhanVien.some((item) => item.id === employee.id)) return current;
+      const tongSo = Math.max(0, current.tongSo - 1);
+      return {
+        ...current,
+        nhanVien: current.nhanVien.filter((item) => item.id !== employee.id),
+        tongSo,
+        tongTrang: Math.ceil(tongSo / current.kichThuoc),
+      };
+    });
     setDeleteTarget(null);
-    setNotice(`Xóa nhân viên ${employee.maNhanVien} - ${employee.hoTen} thành công.`);
-    load();
+    setNotice(alreadyInactive
+      ? `Tài khoản nhân viên ${employee.maNhanVien} đã bị khóa trước đó.`
+      : `Đã khóa tài khoản nhân viên ${employee.maNhanVien} - ${employee.hoTen}.`);
+    if (currentFilter.current === filter && filter.trang > 0 && data?.nhanVien.length === 1 && data.nhanVien[0].id === employee.id) {
+      setFilter((current) => ({ ...current, trang: current.trang - 1 }));
+    } else {
+      loadRef.current({ background: true });
+    }
   }
 
   if (formMode === 'create') return <EmployeeShell user={user}>
@@ -133,7 +174,7 @@ export default function EmployeePage() {
       </form>
       <div className="overflow-x-auto rounded-xl border border-[#dce5ef] bg-white">
         <table className="w-full min-w-[1050px] border-collapse text-left text-[13px]">
-          <thead className="bg-[#f0f4f8] text-xs font-semibold text-[#637692]"><tr>{['STT', 'Mã NV', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Email', 'SĐT', 'Phân quyền', 'Sửa / Xóa'].map((title) => <th key={title} scope="col" className="px-4 py-4">{title}</th>)}</tr></thead>
+          <thead className="bg-[#f0f4f8] text-xs font-semibold text-[#637692]"><tr>{['STT', 'Mã NV', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Email', 'SĐT', 'Phân quyền', 'Sửa / Khóa'].map((title) => <th key={title} scope="col" className="px-4 py-4">{title}</th>)}</tr></thead>
           <tbody>
             {employees.map((employee, index) => <tr key={employee.id} className="border-t border-[#e1e8f0] text-[#354660] hover:bg-[#f7fbfe]">
               <td className="px-4 py-4 text-[#72839c]">{start + index}</td>
@@ -144,16 +185,16 @@ export default function EmployeePage() {
               <td className="px-4 py-4">{employee.email}</td>
               <td className="px-4 py-4">{employee.soDienThoai}</td>
               <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${employee.vaiTro === 'ADMIN' ? 'bg-[#dff1fc] text-[#0076b6]' : 'bg-[#eef2f6] text-[#637692]'}`}>{employee.vaiTro === 'ADMIN' ? 'Admin' : 'Nhân viên'}</span></td>
-              <td className="px-4 py-4"><button type="button" onClick={() => { setSelectedEmployee(employee); setFormMode('edit'); setNotice(''); }} className="mr-3 font-semibold text-[#0284c7] hover:underline">Sửa</button><button type="button" onClick={() => { setDeleteTarget(employee); setNotice(''); }} className="font-semibold text-red-600 hover:underline">Xóa</button></td>
+              <td className="px-4 py-4"><button type="button" onClick={() => { setSelectedEmployee(employee); setFormMode('edit'); setNotice(''); }} className="mr-3 font-semibold text-[#0284c7] hover:underline">Sửa</button><button type="button" disabled={!isAdmin || employee.id === user?.id} title={employee.id === user?.id ? 'Không thể tự khóa tài khoản của mình' : undefined} onClick={() => { setDeleteTarget(employee); setNotice(''); }} className="font-semibold text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50">Khóa</button></td>
             </tr>)}
           </tbody>
         </table>
         {loading && <div className="p-12 text-center text-sm text-[#667895]" role="status">Đang tải danh sách nhân viên...</div>}
-        {!loading && error && <div className="p-12 text-center text-sm" role="alert"><p className="font-semibold text-[#172137]">{backendPending ? 'API danh sách nhân viên đang chờ Backend cập nhật' : 'Không tải được danh sách nhân viên'}</p><p className="mt-2 text-[#667895]">{backendPending ? 'Endpoint GET /api/v1/nhan-vien chưa có trên nhánh develop.' : error.message}</p><button type="button" onClick={load} className="mt-4 rounded-lg bg-[#0284c7] px-4 py-2 font-semibold text-white">Thử lại</button></div>}
+        {!loading && error && <div className="p-12 text-center text-sm" role="alert"><p className="font-semibold text-[#172137]">{backendPending ? 'API danh sách nhân viên đang chờ Backend cập nhật' : 'Không tải được danh sách nhân viên'}</p><p className="mt-2 text-[#667895]">{backendPending ? 'Endpoint GET /api/v1/nhan-vien chưa có trên nhánh develop.' : error.message}</p><button type="button" onClick={() => load()} className="mt-4 rounded-lg bg-[#0284c7] px-4 py-2 font-semibold text-white">Thử lại</button></div>}
         {!loading && !error && employees.length === 0 && <div className="p-12 text-center text-sm"><p className="font-semibold">{!isAdmin ? 'Đăng nhập Admin để tải danh sách' : filter.tuKhoa ? 'Không có kết quả phù hợp' : 'Chưa có nhân viên'}</p><p className="mt-2 text-[#667895]">{!isAdmin ? 'Dữ liệu nhân viên không hiển thị khi chưa xác thực.' : filter.tuKhoa ? 'Thử thay đổi từ khóa hoặc tiêu chí tìm kiếm.' : 'Danh sách nhân viên sẽ hiển thị tại đây.'}</p></div>}
       </div>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#667895]"><span>Hiển thị {start}–{end} trong {total} bản ghi</span><div className="flex items-center gap-2"><button type="button" disabled={filter.trang === 0 || loading} onClick={() => setFilter((current) => ({ ...current, trang: current.trang - 1 }))} className="rounded-lg border border-[#c9d7e7] px-4 py-2 disabled:opacity-50">Trước</button><span className="rounded-lg bg-[#0284c7] px-3 py-2 font-semibold text-white">{filter.trang + 1}</span><button type="button" disabled={!data || filter.trang >= data.tongTrang - 1 || loading} onClick={() => setFilter((current) => ({ ...current, trang: current.trang + 1 }))} className="rounded-lg border border-[#c9d7e7] px-4 py-2 disabled:opacity-50">Sau</button></div></div>
-      {deleteTarget && <EmployeeDeleteDialog employee={deleteTarget} onCancel={() => setDeleteTarget(null)} onConfirm={deleteEmployee} />}
+      {isAdmin && deleteTarget && <EmployeeDeleteDialog employee={deleteTarget} onCancel={() => setDeleteTarget(null)} onConfirm={deleteEmployee} />}
     </EmployeeShell>
   );
 }

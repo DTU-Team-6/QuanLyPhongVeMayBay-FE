@@ -117,15 +117,6 @@ export default function AccountSidebar() {
         </nav>
       </div>
 
-      {/* Thẻ hỗ trợ */}
-      <div className="bg-[#f0f9ff] border border-[#bae6fd] rounded-[12px] p-3.5 flex items-start gap-2.5">
-        <div className="size-5 rounded-full bg-[#0284c7] text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-          i
-        </div>
-        <div className="text-[12px] leading-relaxed">
-          <p className="text-[#0369a1]">Hỗ trợ đặt vé và thanh toán: <span className="font-bold text-[#0284c7] lg:block">1900 6868</span></p>
-        </div>
-      </div>
     </aside>
   );
 }
