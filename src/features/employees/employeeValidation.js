@@ -1,6 +1,6 @@
 const NAME_PATTERN = /^[\p{L} ]+$/u;
 const CODE_PATTERN = /^[A-Za-z0-9]+$/;
-const PHONE_PATTERN = /^[0-9]{10,13}$/;
+const PHONE_PATTERN = /^[0-9]{10}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
@@ -30,7 +30,7 @@ export function validateEmployee(values, mode) {
   if (!['Nam', 'Nu', 'Khac'].includes(values.gioiTinh)) errors.gioiTinh = 'Vui lòng chọn giới tính.';
   if (!email) errors.email = 'Vui lòng nhập email.';
   else if (email.length > 40 || !EMAIL_PATTERN.test(email)) errors.email = 'Email không hợp lệ hoặc quá 40 ký tự.';
-  if (!PHONE_PATTERN.test(values.soDienThoai || '')) errors.soDienThoai = 'Số điện thoại phải gồm 10–13 chữ số.';
+  if (!PHONE_PATTERN.test(values.soDienThoai || '')) errors.soDienThoai = 'Số điện thoại phải gồm đúng 10 chữ số.';
   if (!['ADMIN', 'NHAN_VIEN'].includes(values.vaiTro)) errors.vaiTro = 'Vai trò chỉ có Admin hoặc Nhân viên.';
 
   return errors;

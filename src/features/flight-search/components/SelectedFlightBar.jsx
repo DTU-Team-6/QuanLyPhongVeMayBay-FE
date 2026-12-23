@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { formatCurrency } from '../../../utils/formatters';
+import { saveBookingDraft } from '../../booking/utils/bookingHelpers';
 
 /**
  * Bar cố định dưới cùng hiển thị khi đã chọn đủ chuyến bay
@@ -13,6 +14,10 @@ export default function SelectedFlightBar({
   soTreEm,
   soEmBe = 0,
   tongTien,
+  searchQuery = '',
+  selectedAirlines = [],
+  sortKey = 'deXuat',
+  currentLeg = 'di',
 }) {
   const navigate = useNavigate();
 
@@ -31,16 +36,22 @@ export default function SelectedFlightBar({
   if (!canProceed) return null;
 
   const handleConfirm = () => {
+    const payload = {
+      chuyenDi: selectedFlights?.di || null,
+      chuyenVe: selectedFlights?.ve || null,
+      soNguoiLon,
+      soTreEm,
+      soEmBe,
+      loaiVe,
+      tongTien,
+      searchQuery,
+      selectedAirlines,
+      sortKey,
+      currentLeg,
+    };
+    saveBookingDraft(payload);
     navigate('/dat-ve/hanh-khach', {
-      state: {
-        chuyenDi: selectedFlights?.di || null,
-        chuyenVe: selectedFlights?.ve || null,
-        soNguoiLon,
-        soTreEm,
-        soEmBe,
-        loaiVe,
-        tongTien,
-      },
+      state: payload,
     });
   };
 

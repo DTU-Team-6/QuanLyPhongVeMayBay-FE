@@ -23,10 +23,10 @@ export default function AdminShell({ user: propUser, activeKey = 'news', childre
   const isAdmin = user?.vaiTro === 'ADMIN';
   const isStaff = user?.vaiTro === 'NHAN_VIEN';
   const isStaffOrAdmin = isAdmin || isStaff;
-  const roleLabel = isAdmin ? 'Admin' : 'Nhân viên';
+  const roleLabel = isAdmin ? 'Admin' : isStaff ? 'Nhân viên' : '';
   const workspaceLabel = activeKey === 'tickets' || isStaff ? 'KHÔNG GIAN NHÂN VIÊN' : 'KHÔNG GIAN QUẢN TRỊ';
   const profileLabel = isAdmin ? 'Thông tin Admin' : 'Thông tin nhân viên';
-  const workspaceHome = '/quan-ly';
+  const workspaceHome = isStaffOrAdmin ? '/quan-ly' : '/';
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
@@ -96,6 +96,17 @@ export default function AdminShell({ user: propUser, activeKey = 'news', childre
       icon: <img src={chartIcon} alt="" className="size-[18px] shrink-0" />,
     },
     {
+      key: 'destinations',
+      to: '/quan-ly-diem-den',
+      label: 'Quản lý điểm đến',
+      icon: (
+        <svg className="size-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1116 0z" />
+          <circle cx="12" cy="10" r="3" />
+        </svg>
+      ),
+    },
+    {
       key: 'news',
       to: '/quan-ly-tin-tuc',
       label: 'Quản lý tin tức',
@@ -111,14 +122,16 @@ export default function AdminShell({ user: propUser, activeKey = 'news', childre
     },
   ];
 
-  // Nhân viên phòng vé không xem Quản lý nhân viên và Chat Admin; Admin luôn thấy đủ 6 mục quản trị.
-  const navItems = isStaff
-    ? adminNavItems.filter((item) => item.key !== 'employees' && item.key !== 'chat')
-    : adminNavItems;
+  // Chỉ hiển thị menu quản trị cho ADMIN / NHAN_VIEN; nhân viên không xem Quản lý nhân viên và Chat Admin.
+  const navItems = !isStaffOrAdmin
+    ? []
+    : isStaff
+      ? adminNavItems.filter((item) => item.key !== 'employees' && item.key !== 'chat')
+      : adminNavItems;
 
   return (
     <div className="min-h-screen bg-[#f7f9fc] font-['Inter',sans-serif] text-[#172137]">
-      <header className="flex h-16 items-center justify-between bg-[#101827] px-4 text-white lg:px-6 sticky top-0 z-40">
+      <header className="print:hidden flex h-16 items-center justify-between bg-[#101827] px-4 text-white lg:px-6 sticky top-0 z-40">
         <div className="flex items-center gap-7">
           <Link to={workspaceHome} className="flex items-center gap-2.5" aria-label="Vân Việt - Không gian quản trị">
             <span className="flex size-9 items-center justify-center rounded-[9px] bg-[#0284c7]">
@@ -199,63 +212,67 @@ export default function AdminShell({ user: propUser, activeKey = 'news', childre
       )}
 
       <div className="mx-auto flex max-w-[1440px] min-h-[calc(100vh-64px)]">
-        <aside className="hidden w-[250px] shrink-0 border-r border-[#dbe4ee] bg-white px-4 py-6 lg:block">
-          <p className="mb-4 px-2 text-[11px] font-semibold uppercase tracking-wide text-[#667895]">
-            {workspaceLabel}
-          </p>
-          <nav className="space-y-1.5 text-sm">
-            {navItems.map((item) => {
-              const active = item.key === activeKey;
-              return (
-                <Link
-                  key={item.key}
-                  to={item.to}
-                  aria-current={active ? 'page' : undefined}
-                  className={`flex items-center gap-3 rounded-lg px-3.5 py-2.5 transition ${
-                    active
-                      ? 'bg-[#dff1fc] font-semibold text-[#0076b6]'
-                      : 'text-[#3d4c63] hover:bg-[#edf7fe]'
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
+        {isStaffOrAdmin && (
+          <aside className="print:hidden hidden w-[250px] shrink-0 border-r border-[#dbe4ee] bg-white px-4 py-6 lg:block">
+            <p className="mb-4 px-2 text-[11px] font-semibold uppercase tracking-wide text-[#667895]">
+              {workspaceLabel}
+            </p>
+            <nav className="space-y-1.5 text-sm">
+              {navItems.map((item) => {
+                const active = item.key === activeKey;
+                return (
+                  <Link
+                    key={item.key}
+                    to={item.to}
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex items-center gap-3 rounded-lg px-3.5 py-2.5 transition ${
+                      active
+                        ? 'bg-[#dff1fc] font-semibold text-[#0076b6]'
+                        : 'text-[#3d4c63] hover:bg-[#edf7fe]'
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
 
-          {/* Thông tin chi nhánh & trạng thái hệ thống */}
-          <div className="mt-6 border-t border-[#dbe4ee] pt-4 text-xs text-[#687b98]">
-            <p>Chi nhánh Hồ Chí Minh</p>
-            <p className="mt-3 text-[#07976e]">● &nbsp;Hệ thống hoạt động tốt</p>
-            <p className="mt-3">Trợ giúp • Hướng dẫn sử dụng</p>
-          </div>
-        </aside>
+            {/* Thông tin chi nhánh & trạng thái hệ thống */}
+            <div className="mt-6 border-t border-[#dbe4ee] pt-4 text-xs text-[#687b98]">
+              <p>Chi nhánh Hồ Chí Minh</p>
+              <p className="mt-3 text-[#07976e]">● &nbsp;Hệ thống hoạt động tốt</p>
+              <p className="mt-3">Trợ giúp • Hướng dẫn sử dụng</p>
+            </div>
+          </aside>
+        )}
 
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {/* Thanh chuyển nhanh trên Mobile */}
-          <div className="mb-4 flex gap-2 overflow-x-auto pb-1 lg:hidden">
-            {navItems.map((item) => {
-              const active = item.key === activeKey;
-              return (
-                <Link
-                  key={item.key}
-                  to={item.to}
-                  className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium border ${
-                    active
-                      ? 'bg-[#dff1fc] border-[#bae6fd] text-[#0076b6] font-semibold'
-                      : 'bg-white border-[#dbe4ee] text-[#3d4c63]'
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </div>
+          {isStaffOrAdmin && (
+            <div className="print:hidden mb-4 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+              {navItems.map((item) => {
+                const active = item.key === activeKey;
+                return (
+                  <Link
+                    key={item.key}
+                    to={item.to}
+                    className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium border ${
+                      active
+                        ? 'bg-[#dff1fc] border-[#bae6fd] text-[#0076b6] font-semibold'
+                        : 'bg-white border-[#dbe4ee] text-[#3d4c63]'
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
 
           {children}
 
-          <footer className="mt-10 flex flex-wrap justify-between gap-2 border-t border-[#e2e8f0] pt-4 text-[11px] text-[#72839c]">
+          <footer className="print:hidden mt-10 flex flex-wrap justify-between gap-2 border-t border-[#e2e8f0] pt-4 text-[11px] text-[#72839c]">
             <span>© 2026 Vân Việt • Hệ thống quản lý phòng vé</span>
             <span>Phiên bản 2.6</span>
           </footer>

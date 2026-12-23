@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import authService from '../../../services/authService';
+import ForgotPasswordModal from '../components/ForgotPasswordModal';
 
 function LoginIcon() {
   return (
@@ -83,6 +84,9 @@ export default function LoginPage() {
   const [notice, setNotice] = useState(location.state?.message || '');
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const formRef = useRef(null);
 
   useEffect(() => {
     if (location.state?.message) {
@@ -166,7 +170,7 @@ export default function LoginPage() {
             </p>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-5 space-y-[14px]">
+          <form ref={formRef} onSubmit={handleSubmit} className="mt-5 space-y-[14px]">
             <AuthField
               label="Email"
               type="email"
@@ -196,12 +200,18 @@ export default function LoginPage() {
                 />
                 <span>Ghi nhớ đăng nhập</span>
               </label>
-              <Link
-                to="/quen-mat-khau"
+              <button
+                type="button"
+                onClick={() => {
+                  const typedEmail = formRef.current?.elements?.namedItem('email')?.value?.trim() || '';
+                  setForgotEmail(typedEmail);
+                  setErrorMessage('');
+                  setForgotOpen(true);
+                }}
                 className="text-xs font-semibold text-[#0284c7] hover:text-[#0369a1]"
               >
                 Quên mật khẩu?
-              </Link>
+              </button>
             </div>
 
             <button
@@ -254,6 +264,12 @@ export default function LoginPage() {
           Thông tin của bạn được bảo mật và mã hóa an toàn.
         </p>
       </div>
+      <ForgotPasswordModal
+        isOpen={forgotOpen}
+        initialEmail={forgotEmail}
+        onClose={() => setForgotOpen(false)}
+        onSuccess={() => setNotice('Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.')}
+      />
     </section>
   );
 }

@@ -1,8 +1,9 @@
-import apiClient from '../../../services/apiClient';
+import apiClient, { apiClientBlob } from '../../../services/apiClient';
 
 /**
- * Service xử lý Thanh toán (6.4.3) và Lịch sử giao dịch (6.4.4)
- * Khớp hợp đồng API của ThanhToanController (/api/v1/thanh-toan)
+ * Service xử lý Thanh toán (6.4.3), Lịch sử giao dịch (6.4.4) và Chi tiết đặt chỗ/vé
+ * Khớp hợp đồng API của ThanhToanController (/api/v1/thanh-toan), DatChoController (/api/v1/dat-cho)
+ * và InVePdfController (/api/v1/ve-may-bay/{id}/pdf)
  */
 export const paymentService = {
   /**
@@ -48,6 +49,50 @@ export const paymentService = {
   },
 
   /**
+   * Lấy chi tiết đầy đủ một đơn đặt chỗ theo ID (GET /api/v1/dat-cho/{id})
+   * @param {number} datChoId
+   * @returns {Promise<Object>} BookingDetailResponse
+   */
+  async getBookingDetail(datChoId) {
+    const res = await apiClient(`/dat-cho/${datChoId}`);
+    return res?.data;
+  },
+
+  /**
+   * Lấy chi tiết đầy đủ một đơn đặt chỗ theo mã PNR (GET /api/v1/dat-cho/ma/{maDatCho})
+   * @param {string} maDatCho
+   * @returns {Promise<Object>} BookingDetailResponse
+   */
+  async getBookingDetailByCode(maDatCho) {
+    const res = await apiClient(`/dat-cho/ma/${encodeURIComponent(String(maDatCho).trim().toUpperCase())}`);
+    return res?.data;
+  },
+
+  /**
+   * Tải vé điện tử PDF (chỉ dành cho tài khoản ADMIN / NHAN_VIEN theo phân quyền Backend)
+   * @param {number} veId
+   */
+  async downloadTicketPdf(veId) {
+    const { blob, disposition } = await apiClientBlob(`/ve-may-bay/${veId}/pdf`, {
+      headers: { Accept: 'application/pdf' },
+    });
+    const fileMatch = disposition.match(/filename="?([^";]+)"?/i);
+    const filename = fileMatch?.[1] || `ve-${veId}.pdf`;
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+    return filename;
+  },
+
+  /**
    * Khởi tạo URL thanh toán VNPay hoặc PayPal theo hợp đồng CreatePaymentUrlRequest
    * @param {Object} payload
    * @param {number} payload.datChoId
@@ -77,6 +122,19 @@ export const paymentService = {
   async verifyVnPayCallback(queryString) {
     const cleanQuery = queryString.startsWith('?') ? queryString.slice(1) : queryString;
     const res = await apiClient(`/thanh-toan/vnpay/callback?${cleanQuery}`);
+    return res?.data;
+  },
+
+  /**
+   * Xác nhận hoàn tất giao dịch VNPay ở chế độ mô phỏng (dev/demo local).
+   * @param {string} queryString - Chuỗi query chứa vnp_TxnRef (VNPSIM...) và vnp_SimToken
+   * @returns {Promise<Object>} PaymentCallbackResponse
+   */
+  async confirmVnPaySimulation(queryString) {
+    const cleanQuery = queryString.startsWith('?') ? queryString.slice(1) : queryString;
+    const res = await apiClient(`/thanh-toan/vnpay/mo-phong/xac-nhan?${cleanQuery}`, {
+      method: 'POST',
+    });
     return res?.data;
   },
 

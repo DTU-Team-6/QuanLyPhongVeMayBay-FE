@@ -6,8 +6,10 @@ import { formatCurrency, getInitials } from '../../../utils/formatters';
 import reportService from '../../../services/reportService';
 import {
   calculateGrowth,
+  formatPeriodDisplay,
   getPresetDateRange,
   getPreviousPeriod,
+  orderedReportItems,
 } from '../../reports/utils/reportHelpers';
 import employeeService from '../../employees/employeeService';
 import { ticketService } from '../../tickets/ticketService';
@@ -16,7 +18,7 @@ import { chatService } from '../../chat/chatService';
 import {
   AirlineRevenueBars,
   RevenueAreaChart,
-  TicketStatusDonut,
+  TicketSalesLineChart,
 } from '../components/DashboardCharts';
 
 const PERIOD_OPTIONS = [
@@ -43,6 +45,8 @@ function GrowthBadge({ growth, fallbackLabel }) {
     return <span className="text-xs text-[#64748b]">{fallbackLabel}</span>;
   }
   const positive = growth.isPositive;
+  // Kỳ trước bằng 0 thì tỷ lệ tăng trưởng không xác định, không hiển thị thành 0%.
+  const percentLabel = growth.percent == null ? '—' : `${Math.abs(growth.percent)}%`;
   return (
     <span className="inline-flex items-center gap-1.5 text-xs">
       <span
@@ -50,7 +54,7 @@ function GrowthBadge({ growth, fallbackLabel }) {
           positive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
         }`}
       >
-        {positive ? '↑' : '↓'} {Math.abs(growth.percent)}%
+        {positive ? '↑' : '↓'} {percentLabel}
       </span>
       <span className="text-[#64748b]">so với kỳ trước</span>
     </span>
@@ -63,6 +67,7 @@ export default function AdminDashboardPage() {
   const isStaffOrAdmin = isAdmin || user?.vaiTro === 'NHAN_VIEN';
 
   const [periodKey, setPeriodKey] = useState('thisMonth');
+  const [salesTableTab, setSalesTableTab] = useState('time');
   const [activeTab, setActiveTab] = useState('staff');
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -362,7 +367,12 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
 
-          <RevenueAreaChart items={metrics.report?.items || []} loading={loading} />
+          <RevenueAreaChart
+            items={metrics.report?.items || []}
+            previousItems={metrics.prevReport?.items || []}
+            currency={metrics.report?.tienTe || 'VND'}
+            loading={loading}
+          />
 
           {/* Tỷ trọng hãng bay ngay dưới biểu đồ */}
           <div className="mt-6 border-t border-[#f1f5f9] pt-5">
@@ -372,25 +382,31 @@ export default function AdminDashboardPage() {
               </h3>
               <span className="text-[11px] text-[#64748b]">{currentPeriod.label}</span>
             </div>
-            <AirlineRevenueBars items={metrics.airlineReport?.items || []} />
+            <AirlineRevenueBars
+              items={metrics.airlineReport?.items || []}
+              currency={metrics.airlineReport?.tienTe || 'VND'}
+            />
           </div>
         </div>
 
         <div className="flex flex-col justify-between rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xs xl:col-span-4">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-[#0f172a]">Cơ cấu trạng thái vé</h2>
-              <p className="text-xs text-[#64748b]">Phân bổ toàn bộ vé hiện có</p>
+              <h2 className="text-base font-bold text-[#0f172a]">Biểu đồ vé bán ra</h2>
+              <p className="text-xs text-[#64748b]">Xu hướng số vé & phân bổ trạng thái</p>
             </div>
             <Link to="/quan-ly-ban-ve" className="text-xs font-semibold text-[#0284c7] hover:underline">
               Chi tiết
             </Link>
           </div>
 
-          <TicketStatusDonut
+          <TicketSalesLineChart
+            items={metrics.report?.items || []}
+            previousItems={metrics.prevReport?.items || []}
             paid={metrics.ticketsPaid}
             pending={metrics.ticketsPending}
             cancelled={metrics.ticketsCancelled}
+            loading={loading}
           />
 
           <div className="mt-6 rounded-xl bg-[#f0f9ff] p-3.5 text-xs text-[#0369a1] ring-1 ring-[#bae6fd]/60">
@@ -403,6 +419,151 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       </section>
+
+      {/* Bảng thống kê bán hàng chi tiết ngay dưới cụm biểu đồ */}
+      {(() => {
+        const isAirlineTab = salesTableTab === 'airline';
+        const tableReport = isAirlineTab ? metrics.airlineReport : metrics.report;
+        const tableItems = orderedReportItems(tableReport);
+        const tableSummary = tableReport?.summary || {};
+        const tableCurrency = tableReport?.tienTe || 'VND';
+        const totalProfit = Number(tableSummary.tongLoiNhuan ?? 0);
+
+        return (
+          <section
+            aria-label="Bảng thống kê bán hàng"
+            className="mb-6 overflow-hidden rounded-2xl border border-[#dbe4ee] bg-white shadow-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] bg-[#f8fafc] px-6 py-4">
+              <div>
+                <h2 className="text-base font-bold text-[#0f172a]">Bảng thống kê bán hàng</h2>
+                <p className="text-xs text-[#667895]">
+                  Kỳ {formatDateLabel(dateRange.startDate)} – {formatDateLabel(dateRange.endDate)} • Đơn vị: {tableCurrency}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="inline-flex rounded-xl border border-[#dbe4ee] bg-white p-1" role="tablist" aria-label="Chế độ bảng thống kê bán hàng">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={!isAirlineTab}
+                    onClick={() => setSalesTableTab('time')}
+                    className={`rounded-lg px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                      !isAirlineTab
+                        ? 'bg-[#dff1fc] text-[#0076b6]'
+                        : 'text-[#667895] hover:text-[#172137]'
+                    }`}
+                  >
+                    Theo thời gian
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isAirlineTab}
+                    onClick={() => setSalesTableTab('airline')}
+                    className={`rounded-lg px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                      isAirlineTab
+                        ? 'bg-[#dff1fc] text-[#0076b6]'
+                        : 'text-[#667895] hover:text-[#172137]'
+                    }`}
+                  >
+                    Theo hãng
+                  </button>
+                </div>
+                <Link
+                  to="/quan-ly/bao-cao"
+                  className="rounded-lg bg-[#f0f9ff] px-3 py-1.5 text-xs font-semibold text-[#0284c7] ring-1 ring-[#bae6fd]/70 transition hover:bg-[#e0f2fe]"
+                >
+                  Báo cáo đầy đủ →
+                </Link>
+              </div>
+            </div>
+
+            {tableItems.length === 0 ? (
+              <div className="px-6 py-10 text-center text-sm text-[#667895]">
+                {loading
+                  ? 'Đang tải bảng thống kê bán hàng...'
+                  : 'Chưa có số liệu bán hàng đã thanh toán trong kỳ đã chọn.'}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left text-sm">
+                  <thead className="border-b border-[#dbe4ee] bg-[#f5f8fc] text-[11px] font-semibold uppercase tracking-wider text-[#667895]">
+                    <tr>
+                      <th scope="col" className="w-14 px-5 py-3 text-center">STT</th>
+                      <th scope="col" className="px-4 py-3">
+                        {isAirlineTab ? 'Hãng hàng không' : 'Thời gian'}
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right">Số đơn</th>
+                      <th scope="col" className="px-4 py-3 text-right">Số vé</th>
+                      <th scope="col" className="px-4 py-3 text-right">Doanh thu</th>
+                      <th scope="col" className="px-5 py-3 text-right">Lợi nhuận</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#e2e8f0]">
+                    {tableItems.map((item, idx) => {
+                      const profit = Number(item.loiNhuan ?? 0);
+                      return (
+                        <tr
+                          key={item.key || idx}
+                          className="bg-white transition-colors even:bg-[#f8fafc]/70 hover:bg-[#f0f9ff]/70"
+                        >
+                          <td className="px-5 py-3 text-center text-xs tabular-nums text-[#667895]">
+                            {idx + 1}
+                          </td>
+                          <th scope="row" className="px-4 py-3 font-medium text-[#172137]">
+                            {isAirlineTab
+                              ? item.label || item.key || 'Chưa phân loại'
+                              : formatPeriodDisplay(item.key || item.label)}
+                          </th>
+                          <td className="px-4 py-3 text-right tabular-nums text-[#3d4c63]">
+                            {Number(item.soDonDatCho ?? 0).toLocaleString('vi-VN')}
+                          </td>
+                          <td className="px-4 py-3 text-right tabular-nums text-[#3d4c63]">
+                            {Number(item.soVeBanRa ?? item.soVe ?? 0).toLocaleString('vi-VN')}
+                          </td>
+                          <td className="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap text-[#0f172a]">
+                            {formatCurrency(item.doanhThu ?? 0, tableCurrency)}
+                          </td>
+                          <td
+                            className={`px-5 py-3 text-right font-medium tabular-nums whitespace-nowrap ${
+                              profit < 0 ? 'text-[#b91c1c]' : 'text-[#047857]'
+                            }`}
+                          >
+                            {formatCurrency(profit, tableCurrency)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot className="border-t-2 border-[#bae6fd] bg-[#f0f9ff] font-semibold text-[#0f172a]">
+                    <tr>
+                      <td className="px-5 py-3 text-center text-xs font-bold text-[#0076b6]">Σ</td>
+                      <th scope="row" className="px-4 py-3 font-bold">Tổng cộng</th>
+                      <td className="px-4 py-3 text-right tabular-nums">
+                        {Number(tableSummary.tongSoDonDatCho ?? 0).toLocaleString('vi-VN')}
+                      </td>
+                      <td className="px-4 py-3 text-right tabular-nums">
+                        {Number(tableSummary.tongSoVe ?? 0).toLocaleString('vi-VN')}
+                      </td>
+                      <td className="px-4 py-3 text-right font-bold tabular-nums whitespace-nowrap text-[#0076b6]">
+                        {formatCurrency(tableSummary.tongDoanhThu ?? 0, tableCurrency)}
+                      </td>
+                      <td
+                        className={`px-5 py-3 text-right font-bold tabular-nums whitespace-nowrap ${
+                          totalProfit < 0 ? 'text-[#b91c1c]' : 'text-[#047857]'
+                        }`}
+                      >
+                        {formatCurrency(totalProfit, tableCurrency)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* Hàng dữ liệu vận hành: Vé bán gần đây (7 cột) + Bảng tab Nhân sự / Tin tức / Hội thoại (5 cột) */}
       <section className="grid gap-6 xl:grid-cols-12">

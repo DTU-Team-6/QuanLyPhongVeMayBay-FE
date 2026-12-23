@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { useAuth } from '../../../context/AuthContext';
+import ForgotPasswordModal from '../../auth/components/ForgotPasswordModal';
 import AccountPageLayout from '../components/AccountPageLayout';
 import authService from '../../../services/authService';
 
@@ -49,12 +51,14 @@ function PasswordField({ label, name, value, onChange, error, disabled }) {
 
 export default function ChangePasswordPage({ inAdminShell = false }) {
   const location = useLocation();
+  const { user } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [notice, setNotice] = useState(() => location.state?.message || '');
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
   const passwordConditions = [
     newPassword.length >= 8,
     /[A-Z]/.test(newPassword),
@@ -78,6 +82,11 @@ export default function ChangePasswordPage({ inAdminShell = false }) {
     setErrorMessage('');
   };
 
+  const handleForgotPassword = () => {
+    setErrorMessage('');
+    setNotice('');
+    setForgotOpen(true);
+  };
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (isSubmitting) return;
@@ -139,14 +148,14 @@ export default function ChangePasswordPage({ inAdminShell = false }) {
               }}
               disabled={isSubmitting}
             />
-            <Link
-              to="/quen-mat-khau"
-              aria-disabled={isSubmitting}
-              onClick={(event) => { if (isSubmitting) event.preventDefault(); }}
-              className={`mt-2 text-[12px] font-semibold text-[#0284c7] hover:text-[#0369a1] ${isSubmitting ? 'cursor-wait opacity-70' : ''}`}
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              disabled={isSubmitting}
+              className="mt-2 cursor-pointer text-[12px] font-semibold text-[#0284c7] hover:text-[#0369a1] disabled:cursor-wait disabled:opacity-70"
             >
               Quên mật khẩu?
-            </Link>
+            </button>
           </div>
           <div>
             <PasswordField
@@ -197,6 +206,12 @@ export default function ChangePasswordPage({ inAdminShell = false }) {
       <p className="mt-5 rounded-[8px] bg-[#e0f2fe] px-4 py-3 text-[14px] text-[#0369a1] sm:text-[12px]">
         Không chia sẻ mật khẩu hoặc mã xác thực với bất kỳ ai, kể cả nhân viên phòng vé.
       </p>
+      <ForgotPasswordModal
+        isOpen={forgotOpen}
+        initialEmail={user?.email || ''}
+        onClose={() => setForgotOpen(false)}
+        onSuccess={() => setNotice('Đặt lại mật khẩu thành công. Các phiên đăng nhập khác đã được thu hồi.')}
+      />
     </AccountPageLayout>
   );
 }

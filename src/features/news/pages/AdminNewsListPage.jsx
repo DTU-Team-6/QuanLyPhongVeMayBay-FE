@@ -333,7 +333,7 @@ export default function AdminNewsListPage() {
                       Xem bài viết
                     </Link>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3">
                       <Link
                         to={`/quan-ly-tin-tuc/${item.id}/chinh-sua`}
                         className="text-[#0284c7] hover:underline"
@@ -343,7 +343,7 @@ export default function AdminNewsListPage() {
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(item)}
-                        className="text-[#0284c7] hover:text-red-600 hover:underline cursor-pointer"
+                        className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-red-700 transition hover:border-red-300 hover:bg-red-100 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                       >
                         Xóa
                       </button>

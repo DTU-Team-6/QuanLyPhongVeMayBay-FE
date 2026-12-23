@@ -7,6 +7,22 @@ import { uploadAvatarImage } from '../services/imageUploadService';
 
 const fieldClass = 'w-full min-w-0 h-12 px-3 bg-white border border-[#cbd5e1] rounded-[8px] text-[16px] font-normal text-[#0f172a] focus:outline-none focus:border-[#0284c7] sm:h-10 sm:text-[13px] sm:font-semibold';
 
+const TIER_STYLES = {
+  diamond: 'border-indigo-200 bg-indigo-50 text-indigo-700',
+  'kim cương': 'border-indigo-200 bg-indigo-50 text-indigo-700',
+  platinum: 'border-cyan-200 bg-cyan-50 text-cyan-700',
+  'bạch kim': 'border-cyan-200 bg-cyan-50 text-cyan-700',
+  gold: 'border-amber-200 bg-amber-50 text-amber-700',
+  vàng: 'border-amber-200 bg-amber-50 text-amber-700',
+  silver: 'border-slate-300 bg-slate-100 text-slate-700',
+  bạc: 'border-slate-300 bg-slate-100 text-slate-700',
+};
+
+function getLoyaltyTierStyle(tier) {
+  const key = String(tier || '').trim().toLowerCase();
+  return TIER_STYLES[key] || 'border-sky-200 bg-sky-50 text-sky-700';
+}
+
 function EditPersonalInfo({ user, onClose, onSave }) {
   const dialogRef = useRef(null);
   const savingRef = useRef(false);
@@ -266,7 +282,17 @@ export default function PersonalInfoPage({ inAdminShell = false }) {
             )}
           </div>
           <div className="order-3 min-w-0 w-full sm:order-2 sm:w-auto">
-            <h2 className="break-words text-[18px] font-bold">{user?.hoTen || user?.email || 'Thông tin tài khoản'}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="break-words text-[18px] font-bold">{user?.hoTen || user?.email || 'Thông tin tài khoản'}</h2>
+              {user?.vaiTro === 'KHACH_HANG' && (
+                <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getLoyaltyTierStyle(user?.xepHang)}`}>
+                  <svg className="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
+                  </svg>
+                  {user?.xepHang || 'Member'}
+                </span>
+              )}
+            </div>
             <p className="mt-1 text-[12px] text-[#64748b]">Thông tin hồ sơ của bạn.</p>
             <p className="mt-1 text-[11px] text-[#64748b]">JPEG, PNG hoặc WebP, tối đa 5 MB.</p>
           </div>
@@ -302,6 +328,25 @@ export default function PersonalInfoPage({ inAdminShell = false }) {
         {!loading && !user && <p role="status" className="pt-4 text-[13px] text-[#64748b]">Vui lòng đăng nhập để xem và chỉnh sửa hồ sơ.</p>}
         {profileError && <p role="alert" className="pt-4 text-[13px] text-red-600">{profileError} <button type="button" onClick={() => setRetry((value) => value + 1)} className="underline">Thử lại</button></p>}
         {notice && <p role="status" className="pt-4 text-[13px] text-green-700">{notice}</p>}
+        {user?.vaiTro === 'KHACH_HANG' && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#e0f2fe] bg-[#f8fafc] px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="text-[12px] font-medium text-[#64748b]">Hạng thành viên</span>
+              <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${getLoyaltyTierStyle(user?.xepHang)}`}>
+                <svg className="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
+                </svg>
+                {user?.xepHang || 'Member'}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[12px] font-medium text-[#64748b]">Điểm tích lũy</span>
+              <span className="text-[15px] font-bold text-[#0284c7]">
+                {Number(user?.diemTichLuy ?? 0).toLocaleString('vi-VN')} điểm
+              </span>
+            </div>
+          </div>
+        )}
         <dl className="grid gap-x-8 gap-y-5 py-5 sm:grid-cols-2">
           {fields.map(([label, value]) => (
             <div key={label} className="min-w-0">

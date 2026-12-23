@@ -1,9 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  formatCabinClass,
+  formatFlightDirection,
+  formatGender,
   formatLocalDate,
-  getBookingStatusMeta,
+  formatLocalDateTime,
+  formatPassengerType,
   formatPaymentMethod,
+  formatTripType,
+  getBookingStatusMeta,
+  getFlightStatusMeta,
+  getPaymentStatusMeta,
+  getTicketStatusMeta,
 } from './paymentFormatters.js';
 
 test('formatLocalDate định dạng đúng YYYY-MM-DD sang dd/MM/yyyy và dd/MM/yy', () => {
@@ -12,6 +21,12 @@ test('formatLocalDate định dạng đúng YYYY-MM-DD sang dd/MM/yyyy và dd/MM
   assert.equal(formatLocalDate(null), '—');
   assert.equal(formatLocalDate(''), '—');
   assert.equal(formatLocalDate('invalid-date'), 'invalid-date');
+});
+
+test('formatLocalDateTime định dạng đúng chuỗi LocalDateTime', () => {
+  assert.equal(formatLocalDateTime('2026-12-20T08:30:00'), '20/12/2026 08:30');
+  assert.equal(formatLocalDateTime('2026-12-20 09:05:12'), '20/12/2026 09:05');
+  assert.equal(formatLocalDateTime(null), '—');
 });
 
 test('getBookingStatusMeta trả về đúng label và class cho từng trạng thái đặt chỗ', () => {
@@ -31,9 +46,24 @@ test('getBookingStatusMeta trả về đúng label và class cho từng trạng 
   assert.equal(unknown.label, 'UNKNOWN_STATUS');
 });
 
-test('formatPaymentMethod hiển thị tên phương thức thanh toán thân thiện', () => {
+test('getTicketStatusMeta, getPaymentStatusMeta và getFlightStatusMeta ánh xạ đầy đủ', () => {
+  assert.equal(getTicketStatusMeta('DA_THANH_TOAN').label, 'Đã xuất vé');
+  assert.equal(getPaymentStatusMeta('THANH_CONG').label, 'Thành công');
+  assert.equal(getPaymentStatusMeta('CHO_XU_LY').label, 'Đang xử lý');
+  assert.equal(getFlightStatusMeta('DUNG_GIO').label, 'Đúng giờ');
+  assert.equal(getFlightStatusMeta('DELAY').label, 'Hoãn chuyến');
+});
+
+test('các helper nhãn chi tiết vé hoạt động đúng', () => {
   assert.equal(formatPaymentMethod('VNPAY'), 'VNPAY');
   assert.equal(formatPaymentMethod('PAYPAL'), 'PayPal');
   assert.equal(formatPaymentMethod('TIEN_MAT'), 'Tiền mặt');
   assert.equal(formatPaymentMethod(null), '—');
+  assert.equal(formatCabinClass('PHO_THONG'), 'Phổ thông');
+  assert.equal(formatCabinClass('THUONG_GIA'), 'Thương gia');
+  assert.equal(formatTripType('KHU_HOI'), 'Khứ hồi');
+  assert.equal(formatFlightDirection('CHIEU_VE'), 'Chiều về');
+  assert.equal(formatPassengerType('NGUOI_LON'), 'Người lớn');
+  assert.equal(formatPassengerType('EM_BE'), 'Em bé');
+  assert.equal(formatGender('Nu'), 'Nữ');
 });

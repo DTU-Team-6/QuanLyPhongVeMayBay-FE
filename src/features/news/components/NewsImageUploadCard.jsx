@@ -118,7 +118,7 @@ export default function NewsImageUploadCard({ value, onChange, error }) {
                 setFileError('');
                 onChange('');
               }}
-              className="rounded-lg border border-[#fecaca] px-3 py-2 text-[12px] font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 transition hover:border-red-300 hover:bg-red-100 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
             >
               Xóa
             </button>

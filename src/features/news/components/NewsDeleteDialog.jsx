@@ -100,7 +100,7 @@ export default function NewsDeleteDialog({ newsItem, onCancel, onConfirm }) {
             type="button"
             onClick={handleConfirm}
             disabled={deleting}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0284c7] px-4 text-[13px] font-semibold text-white hover:bg-[#0369a1] disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-red-600 px-4 text-[13px] font-semibold text-white transition hover:bg-red-700 active:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
           >
             <img src={trashWhiteIcon} alt="" className="size-4" />
             <span>{deleting ? 'Đang xóa...' : 'Xác nhận xóa'}</span>

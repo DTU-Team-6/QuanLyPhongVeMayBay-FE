@@ -16,7 +16,11 @@ function requirePersonalInfo(response) {
   if (!user || fields.some((field) => !Object.hasOwn(user, field))) {
     throw new Error('Backend chưa trả đủ thông tin hồ sơ. Hãy cập nhật Backend và thử lại.');
   }
-  return user;
+  return {
+    ...user,
+    xepHang: user.xepHang ?? null,
+    diemTichLuy: user.diemTichLuy ?? null,
+  };
 }
 
 /**
@@ -101,25 +105,38 @@ export const authService = {
 
   async forgotPassword(email) {
     await ensureCsrfToken();
+    const rawEmail = typeof email === 'object' && email !== null ? email.email : email;
     return apiClient('/auth/forgot-password', {
       method: 'POST',
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email: String(rawEmail || '').trim() }),
     });
   },
 
-  async verifyResetCode(email, code) {
+  async verifyResetCode(emailOrPayload, codeArg) {
     await ensureCsrfToken();
+    const payload = typeof emailOrPayload === 'object' && emailOrPayload !== null
+      ? emailOrPayload
+      : { email: emailOrPayload, code: codeArg };
     return apiClient('/auth/verify-reset-code', {
       method: 'POST',
-      body: JSON.stringify({ email, code }),
+      body: JSON.stringify({
+        email: String(payload.email || '').trim(),
+        code: String(payload.code || '').trim(),
+      }),
     });
   },
 
-  async resetPassword(email, newPassword) {
+  async resetPassword(emailOrPayload, newPasswordArg) {
     await ensureCsrfToken();
+    const payload = typeof emailOrPayload === 'object' && emailOrPayload !== null
+      ? emailOrPayload
+      : { email: emailOrPayload, newPassword: newPasswordArg };
     return apiClient('/auth/reset-password', {
       method: 'POST',
-      body: JSON.stringify({ email, newPassword }),
+      body: JSON.stringify({
+        email: String(payload.email || '').trim(),
+        newPassword: payload.newPassword,
+      }),
     });
   },
 
