@@ -1,3 +1,7 @@
+import { validateIdentityDocument, validateInternationalPhone } from '../../utils/contactValidation.js';
+
+export const MIN_DATE_OF_BIRTH = '1900-01-01';
+
 function parseLocalDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return null;
   const [year, month, day] = value.split('-').map(Number);
@@ -20,6 +24,16 @@ function getVietnamDateLimit(yearsAgo, today = new Date()) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+export function validatePassword(password) {
+  if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(password || '')) {
+    return 'Mật khẩu cần ít nhất 8 ký tự, gồm chữ hoa, chữ thường và số.';
+  }
+  if (new TextEncoder().encode(password).length > 72) {
+    return 'Mật khẩu không được vượt quá 72 byte khi mã hóa.';
+  }
+  return '';
+}
+
 export function isAdult(dateOfBirth, today = new Date()) {
   return Boolean(parseLocalDate(dateOfBirth)) && dateOfBirth <= adultDateLimit(today);
 }
@@ -34,23 +48,22 @@ export function maxAgeDateLimit(today = new Date()) {
 
 export function validateRegistration(values, today = new Date()) {
   const errors = {};
-
-  if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(values.password || '')) {
-    errors.password = 'Mật khẩu cần ít nhất 8 ký tự, gồm chữ hoa, chữ thường và số.';
-  } else if (new TextEncoder().encode(values.password).length > 72) {
-    errors.password = 'Mật khẩu không được vượt quá 72 byte khi mã hóa.';
-  }
+  const passwordError = validatePassword(values.password);
+  if (passwordError) errors.password = passwordError;
   if (values.confirmPassword !== values.password) {
     errors.confirmPassword = 'Mật khẩu xác nhận chưa khớp.';
   }
-  if (!isAdult(values.dateOfBirth, today)) {
+  if (parseLocalDate(values.dateOfBirth) && values.dateOfBirth < MIN_DATE_OF_BIRTH) {
+    errors.dateOfBirth = 'Ngày sinh không được trước 01/01/1900.';
+  } else if (!isAdult(values.dateOfBirth, today)) {
     errors.dateOfBirth = 'Chủ tài khoản phải đủ 18 tuổi.';
   } else if (values.dateOfBirth <= maxAgeDateLimit(today)) {
     errors.dateOfBirth = 'Ngày sinh không hợp lệ. Tuổi phải nhỏ hơn 150.';
   }
-  if (!/^\+?[0-9 ]{8,20}$/.test((values.phone || '').trim())) {
-    errors.phone = 'Số điện thoại không đúng định dạng.';
-  }
+  const phoneError = validateInternationalPhone(values.phone, true);
+  if (phoneError) errors.phone = phoneError;
+  const identityError = validateIdentityDocument(values.identityDocument, true);
+  if (identityError) errors.identityDocument = identityError;
   if (typeof values.address === 'string' && values.address.trim().length > 250) {
     errors.address = 'Địa chỉ không được vượt quá 250 ký tự.';
   }

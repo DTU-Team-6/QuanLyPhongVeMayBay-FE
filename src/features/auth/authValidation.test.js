@@ -38,6 +38,34 @@ test('validateRegistration reports password and age errors', () => {
   assert.ok(errors.dateOfBirth);
 });
 
+test('validateRegistration accepts dates from 1900 while preserving the adult limit', () => {
+  const values = {
+    password: 'Password1',
+    confirmPassword: 'Password1',
+    phone: '0901234567',
+    identityDocument: '123456789012',
+  };
+  const today = new Date('2026-12-01T03:00:00Z');
+
+  assert.equal(validateRegistration({ ...values, dateOfBirth: '1900-01-01' }, today).dateOfBirth, undefined);
+  assert.equal(validateRegistration({ ...values, dateOfBirth: '1899-12-31' }, today).dateOfBirth, 'Ngày sinh không được trước 01/01/1900.');
+  assert.equal(validateRegistration({ ...values, dateOfBirth: '2008-12-01' }, today).dateOfBirth, undefined);
+  assert.ok(validateRegistration({ ...values, dateOfBirth: '2008-12-02' }, today).dateOfBirth);
+});
+
+test('đăng ký kiểm tra số điện thoại và giấy tờ bắt buộc', () => {
+  const values = {
+    password: 'Password1', confirmPassword: 'Password1', dateOfBirth: '1990-01-01',
+    phone: '+84901234567', identityDocument: '123456789012',
+  };
+  assert.deepEqual(validateRegistration(values), {});
+  assert.equal(validateRegistration({ ...values, identityDocument: 'ABC123' }).identityDocument, undefined);
+  assert.ok(validateRegistration({ ...values, identityDocument: '' }).identityDocument);
+  assert.ok(validateRegistration({ ...values, identityDocument: '12345' }).identityDocument);
+  assert.equal(validateRegistration({ ...values, phone: '0901234567' }).phone, undefined);
+  assert.ok(validateRegistration({ ...values, phone: '' }).phone);
+});
+
 test('validateRegistration rejects age 150 or older', () => {
   const today = new Date('2026-11-16T05:00:00Z');
   assert.equal(maxAgeDateLimit(new Date('2024-02-29T05:00:00Z')), '1874-02-28');
@@ -47,14 +75,16 @@ test('validateRegistration rejects age 150 or older', () => {
     confirmPassword: 'Password1',
     dateOfBirth: '1876-11-16',
     phone: '0901234567',
+    identityDocument: '123456789012',
   }, today);
   assert.ok(tooOld.dateOfBirth);
 
   const valid = validateRegistration({
     password: 'Password1',
     confirmPassword: 'Password1',
-    dateOfBirth: '1876-11-17',
+    dateOfBirth: '1995-05-10',
     phone: '0901234567',
+    identityDocument: '123456789012',
   }, today);
   assert.equal(valid.dateOfBirth, undefined);
 });
@@ -66,6 +96,7 @@ test('validateRegistration enforces optional address max length of 250 chars', (
     confirmPassword: 'Password1',
     dateOfBirth: '1995-05-10',
     phone: '0901234567',
+    identityDocument: '123456789012',
   };
 
   assert.equal(validateRegistration({ ...base, address: '' }, today).address, undefined);

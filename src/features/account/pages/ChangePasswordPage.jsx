@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import ForgotPasswordModal from '../../auth/components/ForgotPasswordModal';
 import AccountPageLayout from '../components/AccountPageLayout';
@@ -49,11 +50,12 @@ function PasswordField({ label, name, value, onChange, error, disabled }) {
 }
 
 export default function ChangePasswordPage({ inAdminShell = false }) {
+  const location = useLocation();
   const { user } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(() => location.state?.message || '');
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -85,7 +87,6 @@ export default function ChangePasswordPage({ inAdminShell = false }) {
     setNotice('');
     setForgotOpen(true);
   };
-
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (isSubmitting) return;
@@ -151,7 +152,7 @@ export default function ChangePasswordPage({ inAdminShell = false }) {
               type="button"
               onClick={handleForgotPassword}
               disabled={isSubmitting}
-              className="mt-2 text-[12px] font-semibold text-[#0284c7] hover:text-[#0369a1] disabled:cursor-wait disabled:opacity-70"
+              className="mt-2 cursor-pointer text-[12px] font-semibold text-[#0284c7] hover:text-[#0369a1] disabled:cursor-wait disabled:opacity-70"
             >
               Quên mật khẩu?
             </button>

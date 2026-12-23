@@ -112,24 +112,30 @@ export const authService = {
     });
   },
 
-  async verifyResetCode({ email, code }) {
+  async verifyResetCode(emailOrPayload, codeArg) {
     await ensureCsrfToken();
+    const payload = typeof emailOrPayload === 'object' && emailOrPayload !== null
+      ? emailOrPayload
+      : { email: emailOrPayload, code: codeArg };
     return apiClient('/auth/verify-reset-code', {
       method: 'POST',
       body: JSON.stringify({
-        email: String(email || '').trim(),
-        code: String(code || '').trim(),
+        email: String(payload.email || '').trim(),
+        code: String(payload.code || '').trim(),
       }),
     });
   },
 
-  async resetPassword({ email, newPassword }) {
+  async resetPassword(emailOrPayload, newPasswordArg) {
     await ensureCsrfToken();
+    const payload = typeof emailOrPayload === 'object' && emailOrPayload !== null
+      ? emailOrPayload
+      : { email: emailOrPayload, newPassword: newPasswordArg };
     return apiClient('/auth/reset-password', {
       method: 'POST',
       body: JSON.stringify({
-        email: String(email || '').trim(),
-        newPassword,
+        email: String(payload.email || '').trim(),
+        newPassword: payload.newPassword,
       }),
     });
   },
